@@ -1,0 +1,32 @@
+[
+    {
+        "name": "MDN Web Docs",
+        "icon": "🌐",
+        "url": "https://developer.mozilla.org/"
+    },
+    {
+        "name": "W3Schools",
+        "icon": "📘",
+        "url": "https://www.w3schools.com/"
+    },
+    {
+        "name": "Python Documentation",
+        "icon": "🐍",
+        "url": "https://docs.python.org/3/"
+    },
+    {
+        "name": "Flask Documentation",
+        "icon": "🔥",
+        "url": "https://flask.palletsprojects.com/"
+    },
+    {
+        "name": "GitHub",
+        "icon": "💻",
+        "url": "https://github.com/"
+    },
+    {
+        "name": "OpenAI",
+        "icon": "🤖",
+        "url": "https://openai.com/"
+    }
+]

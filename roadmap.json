@@ -1,0 +1,30 @@
+[
+    {
+        "category": "Frontend",
+        "topics": [
+            { "name": "HTML", "status": "Completed" },
+            { "name": "CSS", "status": "Completed" },
+            { "name": "JavaScript", "status": "In Progress" },
+            { "name": "React", "status": "Not Started" },
+            { "name": "TypeScript", "status": "Not Started" }
+        ]
+    },
+    {
+        "category": "Backend",
+        "topics": [
+            { "name": "Python", "status": "Completed" },
+            { "name": "Flask", "status": "In Progress" },
+            { "name": "SQL", "status": "Not Started" },
+            { "name": "MongoDB", "status": "Not Started" }
+        ]
+    },
+    {
+        "category": "Tools",
+        "topics": [
+            { "name": "Git", "status": "In Progress" },
+            { "name": "GitHub", "status": "Not Started" },
+            { "name": "VS Code", "status": "Completed" },
+            { "name": "Docker", "status": "Not Started" }
+        ]
+    }
+]

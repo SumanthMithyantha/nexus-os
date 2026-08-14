@@ -1,0 +1,1870 @@
+/* ==========================
+   RESET
+========================== */
+
+*{
+    margin: 0;
+
+    padding: 0;
+
+    box-sizing: border-box;
+
+    transition:
+        background-color 0.3s,
+        color 0.3s,
+        border-color 0.3s;
+}
+
+
+/* ==========================
+   BODY
+========================== */
+
+body{
+    font-family: Arial, sans-serif;
+
+    background:
+        linear-gradient(
+            135deg,
+            #020617,
+            #000814
+        );
+
+    color: white;
+
+    overflow-x: hidden;
+}
+
+
+/* ==========================
+   DASHBOARD LAYOUT
+========================== */
+
+.dashboard-container{
+    display: flex;
+}
+
+
+/* ==========================
+   SIDEBAR
+========================== */
+
+.sidebar{
+    width: 250px;
+
+    min-height: 100vh;
+
+    background-color: #161b22;
+
+    padding: 20px;
+
+    border-right: 1px solid #2d333b;
+}
+
+
+/* LOGO */
+
+.logo{
+    color: white;
+
+    margin-bottom: 40px;
+
+    font-size: 28px;
+
+    letter-spacing: 2px;
+}
+
+
+/* NAVIGATION */
+
+.sidebar ul{
+    list-style: none;
+
+    margin-top: 40px;
+}
+
+.sidebar ul li{
+    margin-bottom: 30px;
+}
+
+.sidebar ul li a{
+    text-decoration: none;
+
+    color: white;
+
+    font-size: 16px;
+
+    transition: 0.3s;
+}
+
+
+/* HOVER EFFECT */
+
+.sidebar ul li a:hover{
+    color: #58a6ff;
+
+    padding-left: 8px;
+}
+
+
+/* ACTIVE LINK */
+
+.nav-link.active{
+    color: #58a6ff;
+
+    padding-left: 10px;
+
+    border-left: 3px solid #58a6ff;
+}
+
+
+/* ==========================
+   MAIN CONTENT
+========================== */
+
+.main-content{
+    flex: 1;
+
+    padding: 40px;
+
+    animation:
+        fadeIn 1s ease;
+}
+
+
+/* ==========================
+   TOP NAVBAR
+========================== */
+
+.top-navbar{
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    margin-bottom: 50px;
+}
+
+
+/* SEARCH */
+
+.search-box input{
+    width: 400px;
+
+    padding: 14px;
+
+    border-radius: 15px;
+
+    border: 1px solid #2d333b;
+
+    background-color: #161b22;
+
+    color: white;
+
+    font-size: 16px;
+
+    outline: none;
+}
+
+.search-box input:focus{
+    border-color: #58a6ff;
+}
+
+
+/* RIGHT NAV */
+
+.nav-right{
+    display: flex;
+
+    align-items: center;
+
+    gap: 20px;
+}
+
+
+/* SYSTEM STATUS */
+
+.system-status{
+    color: #58a6ff;
+
+    font-size: 15px;
+}
+
+
+/* CLOCK */
+
+.clock{
+    background-color: #161b22;
+
+    padding: 12px 18px;
+
+    border-radius: 15px;
+
+    border: 1px solid #2d333b;
+
+    font-size: 15px;
+}
+
+
+/* PROFILE */
+
+.profile-box{
+    width: 45px;
+
+    height: 45px;
+
+    border-radius: 50%;
+
+    background-color: #58a6ff;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    font-weight: bold;
+
+    color: black;
+}
+
+
+/* ==========================
+   WELCOME SECTION
+========================== */
+
+.welcome-section{
+    margin-bottom: 50px;
+}
+
+.welcome-section h1{
+    font-size: 48px;
+
+    margin-bottom: 15px;
+}
+
+.welcome-section p{
+    font-size: 18px;
+
+    color: #9ca3af;
+}
+
+
+/* ==========================
+   WIDGET GRID
+========================== */
+
+.widget-grid{
+    display: grid;
+
+    grid-template-columns:
+        repeat(auto-fit, minmax(300px, 1fr));
+
+    gap: 25px;
+
+    margin-bottom: 50px;
+}
+
+
+/* ==========================
+   WIDGET CARD
+========================== */
+
+.widget-card{
+    background-color: #161b22;
+
+    padding: 30px;
+
+    border-radius: 25px;
+
+    border: 1px solid #2d333b;
+
+    transition: 0.3s;
+
+    animation:
+        floatCard 4s ease-in-out infinite;
+}
+
+
+/* HOVER */
+
+.widget-card:hover{
+
+    transform:
+        translateY(-10px)
+        scale(1.02);
+
+    border-color: #58a6ff;
+
+    box-shadow:
+        0 0 25px rgba(88, 166, 255, 0.35),
+        0 0 50px rgba(88, 166, 255, 0.15);
+
+}
+
+
+/* TITLES */
+
+.widget-card h3{
+    color: #58a6ff;
+
+    font-size: 22px;
+
+    margin-bottom: 20px;
+}
+
+
+/* ==========================
+   XP SYSTEM
+========================== */
+
+.xp-level{
+    margin-top: 10px;
+
+    margin-bottom: 25px;
+
+    color: #58a6ff;
+
+    font-size: 38px;
+}
+
+
+/* XP BAR */
+
+.xp-bar{
+    width: 100%;
+
+    height: 18px;
+
+    background-color: #0d1117;
+
+    border-radius: 20px;
+
+    overflow: hidden;
+
+    margin-bottom: 20px;
+
+    border: 1px solid #2d333b;
+}
+
+
+/* XP FILL */
+
+.xp-fill{
+    width: 0%;
+
+    height: 100%;
+
+    background:
+        linear-gradient(
+            90deg,
+            #58a6ff,
+            #1f6feb
+        );
+
+    border-radius: 20px;
+
+    box-shadow:
+        0 0 12px rgba(88, 166, 255, 0.6);
+
+    transition: width 0.5s ease;
+}
+
+
+/* XP TEXT */
+
+.xp-text{
+    color: #c9d1d9;
+
+    font-size: 16px;
+}
+
+
+/* ==========================
+   TODO SYSTEM
+========================== */
+
+.todo-card{
+    grid-column: span 2;
+}
+
+
+/* INPUT AREA */
+
+.todo-input-area{
+    display: flex;
+
+    gap: 10px;
+
+    margin-top: 20px;
+
+    margin-bottom: 20px;
+}
+
+
+/* TODO INPUT */
+
+#todo-input{
+    flex: 1;
+
+    padding: 14px;
+
+    background-color: #0d1117;
+
+    border: 1px solid #2d333b;
+
+    border-radius: 12px;
+
+    color: white;
+
+    outline: none;
+
+    font-size: 15px;
+}
+
+#todo-input:focus{
+    border-color: #58a6ff;
+}
+
+
+/* BUTTONS */
+
+#add-task-btn,
+#save-note-btn,
+#theme-toggle{
+
+    background-color: #58a6ff;
+
+    color: white;
+
+    border: none;
+
+    padding: 12px 18px;
+
+    border-radius: 12px;
+
+    cursor: pointer;
+
+    transition: 0.3s;
+}
+
+
+/* BUTTON HOVER */
+
+#add-task-btn:hover,
+#save-note-btn:hover,
+#theme-toggle:hover{
+
+    transform:
+        translateY(-3px)
+        scale(1.03);
+
+    box-shadow:
+        0 0 18px rgba(88, 166, 255, 0.45);
+
+}
+
+
+/* TASK LIST */
+
+#task-list{
+    list-style: none;
+}
+
+
+/* TASK ITEM */
+
+.task-item{
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    background-color: #0d1117;
+
+    padding: 14px 16px;
+
+    border-radius: 12px;
+
+    margin-bottom: 12px;
+
+    border: 1px solid #2d333b;
+}
+
+
+/* DELETE BUTTON */
+
+.delete-btn{
+    background-color: crimson;
+
+    border: none;
+
+    color: white;
+
+    padding: 8px 12px;
+
+    border-radius: 8px;
+
+    cursor: pointer;
+}
+
+
+/* ==========================
+   NOTES SYSTEM
+========================== */
+
+.notes-card{
+    grid-column: span 2;
+}
+
+
+/* TEXTAREA */
+
+#notes-input{
+    width: 100%;
+
+    height: 180px;
+
+    background-color: #0d1117;
+
+    border: 1px solid #2d333b;
+
+    border-radius: 15px;
+
+    padding: 15px;
+
+    color: white;
+
+    font-size: 15px;
+
+    resize: none;
+
+    outline: none;
+
+    margin-top: 20px;
+
+    margin-bottom: 20px;
+}
+
+#notes-input:focus{
+    border-color: #58a6ff;
+}
+
+
+/* SAVED NOTE */
+
+#saved-note{
+    background-color: #0d1117;
+
+    border: 1px solid #2d333b;
+
+    border-radius: 15px;
+
+    padding: 20px;
+
+    min-height: 80px;
+
+    color: #c9d1d9;
+
+    line-height: 1.6;
+}
+
+
+/* ==========================
+   ACHIEVEMENTS
+========================== */
+
+.achievements-card ul{
+    margin-top: 20px;
+
+    padding-left: 20px;
+}
+
+.achievements-card li{
+    margin-bottom: 12px;
+
+    color: #facc15;
+}
+
+
+/* ==========================
+   ECHO PANEL
+========================== */
+
+.echo-panel h2{
+    color: #58a6ff;
+
+    font-size: 32px;
+
+    margin-bottom: 25px;
+}
+
+
+/* ECHO BOX */
+
+.echo-chat{
+
+    display:flex;
+    flex-direction:column;
+    height:450px;
+
+}
+
+#chat-messages{
+
+    flex:1;
+
+    overflow-y:auto;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:12px;
+
+    padding:15px;
+
+    background:#11161f;
+
+    border-radius:12px;
+
+    border:1px solid #2d333b;
+
+}
+
+.user-message{
+
+    align-self:flex-end;
+
+    background:#58a6ff;
+
+    color:white;
+
+    padding:12px 16px;
+
+    border-radius:18px 18px 5px 18px;
+
+    max-width:75%;
+
+    animation:fadeIn .3s;
+
+}
+
+.echo-message{
+
+    align-self:flex-start;
+
+    background:#2d333b;
+
+    color:white;
+
+    padding:12px 16px;
+
+    border-radius:18px 18px 18px 5px;
+
+    max-width:75%;
+
+    animation:fadeIn .3s;
+
+}
+
+.echo-input-area{
+
+    display:flex;
+
+    gap:10px;
+
+    margin-top:15px;
+
+}
+
+#echo-input{
+
+    flex:1;
+
+    padding:12px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#11161f;
+
+    color:white;
+
+}
+
+#send-btn,
+#voice-btn{
+
+    border:none;
+
+    border-radius:10px;
+
+    cursor:pointer;
+
+    transition:.3s;
+
+}
+
+#send-btn{
+
+    background:#58a6ff;
+
+    color:white;
+
+    padding:0 20px;
+
+}
+
+#voice-btn{
+
+    width:50px;
+
+    background:#ff9800;
+
+    color:white;
+
+}
+
+#send-btn:hover,
+#voice-btn:hover{
+
+    transform:translateY(-2px);
+
+}
+
+
+/* ==========================
+   LIGHT MODE
+========================== */
+
+body.light-mode{
+    background: #f4f7fb;
+
+    color: #111827;
+}
+
+
+/* LIGHT SIDEBAR */
+
+body.light-mode .sidebar{
+    background-color: white;
+
+    border-right: 1px solid #d1d5db;
+}
+
+
+/* LIGHT LINKS */
+
+body.light-mode .sidebar ul li a{
+    color: #111827;
+}
+
+
+/* LIGHT CARDS */
+
+body.light-mode .widget-card,
+body.light-mode .echo-box,
+body.light-mode .clock,
+body.light-mode #notes-input,
+body.light-mode #saved-note,
+body.light-mode .search-box input{
+
+    background-color: white;
+
+    color: #111827;
+
+    border: 1px solid #d1d5db;
+}
+
+
+/* LIGHT TEXT */
+
+body.light-mode .welcome-section p{
+    color: #4b5563;
+}
+
+
+/* ==========================
+   FLOATING ANIMATION
+========================== */
+
+@keyframes floatCard{
+
+    0%{
+        transform: translateY(0px);
+    }
+
+    50%{
+        transform: translateY(-6px);
+    }
+
+    100%{
+        transform: translateY(0px);
+    }
+
+}
+
+
+/* ==========================
+   FADE IN
+========================== */
+
+@keyframes fadeIn{
+
+    from{
+        opacity: 0;
+
+        transform: translateY(20px);
+    }
+
+    to{
+        opacity: 1;
+
+        transform: translateY(0px);
+    }
+
+}
+
+
+/* ==========================
+   RESPONSIVE DESIGN
+========================== */
+
+@media(max-width: 900px){
+
+    .dashboard-container{
+        flex-direction: column;
+    }
+
+    .sidebar{
+        width: 100%;
+
+        min-height: auto;
+    }
+
+    .top-navbar{
+        flex-direction: column;
+
+        gap: 20px;
+
+        align-items: flex-start;
+    }
+
+    .search-box input{
+        width: 100%;
+    }
+
+    .welcome-section h1{
+        font-size: 38px;
+    }
+
+    .todo-card,
+    .notes-card{
+        grid-column: span 1;
+    }
+
+}
+
+/* =========================
+   COMPLETED TASK STYLE
+========================= */
+
+.completed span {
+
+    text-decoration: line-through;
+
+    opacity: 0.6;
+
+}
+
+
+/* =========================
+   TASK BUTTONS
+========================= */
+
+.task-buttons {
+
+    display: flex;
+
+    gap: 10px;
+
+}
+
+
+.complete-btn,
+.delete-btn {
+
+    border: none;
+
+    padding: 6px 10px;
+
+    border-radius: 6px;
+
+    cursor: pointer;
+
+}
+
+/* =========================
+   TASK COMPLETE ANIMATION
+========================= */
+
+.completed {
+
+    animation: completeTask 0.5s ease;
+
+    opacity: 0.7;
+
+}
+
+
+.completed span {
+
+    text-decoration: line-through;
+
+}
+
+
+/* =========================
+   TASK GLOW
+========================= */
+
+.task-item {
+
+    transition: 0.3s;
+
+}
+
+
+.task-item:hover {
+
+    transform: translateY(-2px);
+
+    box-shadow:
+    0 0 10px rgba(0, 153, 255, 0.3);
+
+}
+
+
+/* =========================
+   LEVEL UP EFFECT
+========================= */
+
+.level-up {
+
+    animation: levelUp 0.8s ease;
+
+}
+
+
+/* =========================
+   KEYFRAMES
+========================= */
+
+@keyframes completeTask {
+
+    0% {
+
+        transform: scale(1);
+
+    }
+
+    50% {
+
+        transform: scale(1.03);
+
+    }
+
+    100% {
+
+        transform: scale(1);
+
+    }
+
+}
+
+
+@keyframes levelUp {
+
+    0% {
+
+        transform: scale(1);
+
+    }
+
+    50% {
+
+        transform: scale(1.1);
+
+    }
+
+    100% {
+
+        transform: scale(1);
+
+    }
+
+}
+
+/* ==========================================
+   ECHO AI CHAT
+========================================== */
+
+.echo-chat{
+
+    background:#161b22;
+
+    border:1px solid #2d333b;
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+}
+
+
+/* ==========================================
+   CHAT MESSAGES
+========================================== */
+
+#chat-messages{
+
+    height:400px;
+
+    overflow-y:auto;
+
+    padding:20px;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:15px;
+
+}
+
+
+/* ==========================================
+   MESSAGE BUBBLES
+========================================== */
+
+.echo-message{
+
+    align-self:flex-start;
+
+    max-width:80%;
+
+    background:#1f2937;
+
+    color:white;
+
+    padding:14px 18px;
+
+    border-radius:15px;
+
+    border-left:4px solid #58a6ff;
+
+    line-height:1.6;
+
+}
+
+
+.user-message{
+
+    align-self:flex-end;
+
+    max-width:80%;
+
+    background:#58a6ff;
+
+    color:white;
+
+    padding:14px 18px;
+
+    border-radius:15px;
+
+}
+
+
+/* ==========================================
+   INPUT AREA
+========================================== */
+
+.echo-input-area{
+
+    display:flex;
+
+    gap:10px;
+
+    padding:20px;
+
+    border-top:1px solid #2d333b;
+
+}
+
+
+#echo-input{
+
+    flex:1;
+
+    padding:14px;
+
+    background:#0d1117;
+
+    color:white;
+
+    border:1px solid #2d333b;
+
+    border-radius:12px;
+
+    outline:none;
+
+}
+
+
+#echo-input:focus{
+
+    border-color:#58a6ff;
+
+}
+
+
+/* ==========================================
+   BUTTONS
+========================================== */
+
+#send-btn,
+#voice-btn{
+
+    padding:12px 20px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#58a6ff;
+
+    color:white;
+
+    cursor:pointer;
+
+    transition:.3s;
+
+}
+
+
+#send-btn:hover,
+#voice-btn:hover{
+
+    transform:translateY(-2px);
+
+    box-shadow:0 0 15px rgba(88,166,255,.5);
+
+}
+
+/* ==========================================
+   ECHO HEADER
+========================================== */
+
+.echo-header{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    margin-bottom:15px;
+
+}
+
+.echo-status{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:8px;
+
+    color:#58a6ff;
+
+    font-size:14px;
+
+}
+
+.status-dot{
+
+    width:10px;
+
+    height:10px;
+
+    background:#00ff88;
+
+    border-radius:50%;
+
+    animation:pulse 1.5s infinite;
+
+}
+
+@keyframes pulse{
+
+    0%{
+
+        transform:scale(1);
+
+        opacity:1;
+
+    }
+
+    50%{
+
+        transform:scale(1.4);
+
+        opacity:.5;
+
+    }
+
+    100%{
+
+        transform:scale(1);
+
+        opacity:1;
+
+    }
+
+}
+
+/* ==========================
+   DAILY GOALS
+========================== */
+
+.goals-card{
+
+    display: flex;
+
+    flex-direction: column;
+
+}
+
+#goals-list{
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 15px;
+
+    margin-top: 20px;
+
+    margin-bottom: 25px;
+
+}
+
+#goals-list label{
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    color: #e5e7eb;
+
+    font-size: 16px;
+
+    cursor: pointer;
+
+}
+
+.goal-check{
+
+    width: 18px;
+
+    height: 18px;
+
+    cursor: pointer;
+
+}
+
+.goal-progress{
+
+    width: 100%;
+
+    height: 16px;
+
+    background: #0d1117;
+
+    border-radius: 20px;
+
+    overflow: hidden;
+
+    border: 1px solid #2d333b;
+
+    margin-bottom: 15px;
+
+}
+
+.goal-fill{
+
+    width: 0%;
+
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        #00ffcc,
+        #58a6ff
+    );
+
+    transition: width .5s ease;
+
+}
+
+#goal-text{
+
+    color: #c9d1d9;
+
+    text-align: center;
+
+    font-size: 15px;
+
+}
+
+/* ==========================
+   LEARNING ROADMAP
+========================== */
+
+.roadmap-card{
+
+    min-height: 420px;
+
+}
+
+.roadmap-section{
+
+    margin-bottom: 25px;
+
+}
+
+.roadmap-section h4{
+
+    color: #58a6ff;
+
+    margin-bottom: 10px;
+
+    font-size: 18px;
+
+}
+
+.roadmap-topic{
+
+    background: #0d1117;
+
+    border: 1px solid #2d333b;
+
+    border-radius: 10px;
+
+    padding: 10px 15px;
+
+    margin-bottom: 8px;
+
+    color: #c9d1d9;
+
+    transition: 0.3s;
+
+}
+
+.roadmap-topic:hover{
+
+    transform: translateX(5px);
+
+    border-color: #58a6ff;
+
+    box-shadow: 0 0 10px rgba(88,166,255,0.3);
+
+}
+
+/* ==========================
+   CODING RESOURCES
+========================== */
+
+.resources-card{
+
+    min-height: 350px;
+
+}
+
+.resource-item{
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    text-decoration: none;
+
+    color: white;
+
+    background: #0d1117;
+
+    border: 1px solid #2d333b;
+
+    padding: 12px 15px;
+
+    border-radius: 10px;
+
+    margin-bottom: 10px;
+
+    transition: 0.3s;
+
+}
+
+.resource-item:hover{
+
+    transform: translateX(5px);
+
+    border-color: #58a6ff;
+
+    box-shadow: 0 0 10px rgba(88,166,255,.3);
+
+}
+/* ==========================
+   PROJECT TRACKER
+========================== */
+
+.project-card{
+
+    min-height: 350px;
+
+}
+
+.project{
+
+    margin-bottom: 18px;
+
+}
+
+.project-name{
+
+    display: flex;
+
+    justify-content: space-between;
+
+    margin-bottom: 6px;
+
+    color: white;
+
+}
+
+.project-bar{
+
+    width: 100%;
+
+    height: 10px;
+
+    background: #333;
+
+    border-radius: 20px;
+
+    overflow: hidden;
+
+}
+
+.project-fill{
+
+    height: 100%;
+
+    background: linear-gradient(
+        90deg,
+        #58a6ff,
+        #00ffcc
+    );
+
+    width: 0%;
+
+    transition: width 1s ease;
+
+}
+/* ==========================
+   GITHUB PROGRESS
+========================== */
+
+.github-stat{
+
+    display:flex;
+
+    justify-content:space-between;
+
+    margin-bottom:12px;
+
+    padding:10px;
+
+    background:#0d1117;
+
+    border:1px solid #2d333b;
+
+    border-radius:10px;
+
+}
+
+.github-progress{
+
+    width:100%;
+
+    height:12px;
+
+    background:#333;
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+    margin-top:20px;
+
+}
+
+.github-fill{
+
+    height:100%;
+
+    background:linear-gradient(
+        90deg,
+        #58a6ff,
+        #00ffcc
+    );
+
+    transition:1s;
+
+}
+
+.github-text{
+
+    margin-top:12px;
+
+    text-align:center;
+
+    color:#58a6ff;
+
+    font-weight:bold;
+
+}
+.strength-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+
+}
+
+.strength-card input{
+
+    padding:10px;
+    border:none;
+    border-radius:8px;
+
+}
+
+.strength-card button{
+
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+
+}
+
+#strength-result{
+
+    font-size:18px;
+    font-weight:bold;
+
+}
+
+/* ==========================
+   PASSWORD STRENGTH CHECKER
+========================== */
+
+.strength-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+
+}
+
+.strength-card input{
+
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:8px;
+    outline:none;
+    font-size:15px;
+
+}
+
+.strength-card button{
+
+    background:#4f9cff;
+    color:white;
+    border:none;
+    cursor:pointer;
+    transition:.3s;
+
+}
+
+.strength-card button:hover{
+
+    background:#3b82f6;
+
+}
+
+#strength-result{
+
+    margin-top:10px;
+    padding:12px;
+    border-radius:8px;
+    text-align:center;
+    font-weight:bold;
+    font-size:18px;
+    background:#0f131a;
+    border:1px solid #2c3440;
+
+}
+
+/* ==========================
+   CYBER LEARNING TRACKER
+========================== */
+
+.cyber-learning-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+
+}
+
+.cyber-topic{
+
+    background:#10141b;
+    border:1px solid #2c3440;
+    border-radius:10px;
+    padding:12px 15px;
+    transition:.3s;
+
+}
+
+.cyber-topic:hover{
+
+    border-color:#4f9cff;
+
+}
+
+.cyber-topic label{
+
+    display:flex;
+    align-items:center;
+    gap:10px;
+    cursor:pointer;
+    font-size:16px;
+
+}
+
+.cyber-topic input{
+
+    width:18px;
+    height:18px;
+    cursor:pointer;
+
+}
+
+/* Progress Bar */
+
+.cyber-progress{
+
+    width:100%;
+    height:12px;
+    background:#2c3440;
+    border-radius:10px;
+    overflow:hidden;
+    margin-top:10px;
+
+}
+
+#cyber-progress-fill{
+
+    width:0%;
+    height:100%;
+    background:linear-gradient(
+        90deg,
+        #00e5ff,
+        #00ff99
+    );
+
+    transition:0.4s ease;
+
+}
+
+#cyber-progress-text{
+
+    text-align:center;
+    font-weight:bold;
+    color:#cfd8dc;
+
+}
+
+/* ==========================
+   SECURITY TIPS
+========================== */
+
+.security-tips-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+
+}
+
+#security-tip{
+
+    background:#10141b;
+    border:1px solid #2c3440;
+    border-radius:10px;
+    padding:20px;
+    text-align:center;
+    line-height:1.6;
+    font-size:16px;
+    min-height:80px;
+
+}
+
+#next-security-tip{
+
+    padding:12px;
+    border:none;
+    border-radius:8px;
+    background:#4f9cff;
+    color:white;
+    font-size:15px;
+    cursor:pointer;
+    transition:.3s;
+
+}
+
+#next-security-tip:hover{
+
+    background:#3b82f6;
+    transform:scale(1.03);
+
+}
+
+/* ==========================
+   BADGES
+========================== */
+
+.badges-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+
+}
+
+#badges-container{
+
+    display:flex;
+    flex-wrap:wrap;
+    gap:12px;
+
+}
+
+.badge{
+
+    padding:12px 18px;
+    border-radius:12px;
+    font-weight:bold;
+    background:#1c2430;
+    border:1px solid #3b4b61;
+    color:#ffffff;
+    transition:.3s;
+    cursor:default;
+
+}
+
+.badge:hover{
+
+    transform:translateY(-3px);
+    box-shadow:0 0 12px rgba(79,156,255,.4);
+
+}
+
+.locked{
+
+    opacity:.6;
+    background:#2b2b2b;
+    border:1px dashed #555;
+
+}
+/* ==========================
+   DAILY REWARD
+========================== */
+
+.daily-reward-card{
+
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+
+}
+
+#daily-reward-text{
+
+    background:#10141b;
+    border:1px solid #2c3440;
+    border-radius:10px;
+    padding:20px;
+    text-align:center;
+    line-height:1.6;
+
+}
+
+#claim-daily-reward{
+
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(
+        90deg,
+        #ffb300,
+        #ff9800
+    );
+
+    color:white;
+    font-size:16px;
+    font-weight:bold;
+    cursor:pointer;
+    transition:.3s;
+
+}
+
+#claim-daily-reward:hover{
+
+    transform:scale(1.03);
+
+    box-shadow:0 0 15px rgba(255,179,0,.4);
+
+}
+
+#claim-daily-reward:disabled{
+
+    background:#555;
+
+    cursor:not-allowed;
+
+    box-shadow:none;
+
+}

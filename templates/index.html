@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>NEXUS OS</title>
+
+    <!-- CSS -->
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='css/style.css') }}">
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='css/developer.css') }}">
+
+
+</head>
+
+<body>
+
+    <!-- DASHBOARD CONTAINER -->
+
+    <div class="dashboard-container">
+
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <!-- LOGO -->
+
+            <h1 class="logo">
+                NEXUS OS
+            </h1>
+
+            <!-- NAVIGATION -->
+
+            <ul>
+
+                <li>
+                    <a
+                        href="#"
+                        class="nav-link active"
+                    >
+                        Dashboard
+                    </a>
+                </li>
+
+                <li>
+                    <a
+                        href="#"
+                        class="nav-link"
+                    >
+                        Tasks
+                    </a>
+                </li>
+
+                <li>
+                    <a
+                        href="#"
+                        class="nav-link"
+                    >
+                        Developer Hub
+                    </a>
+                </li>
+                
+
+                <li>
+                    <a
+                        href="#"
+                        class="nav-link"
+                    >
+                        ECHO AI
+                    </a>
+                </li>
+
+                <li>
+                    <a
+                        href="#"
+                        class="nav-link"
+                    >
+                        Settings
+                    </a>
+                </li>
+
+            </ul>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+
+        <main class="main-content">
+
+
+            <!-- TOP NAVBAR -->
+
+            <header class="top-navbar">
+
+
+                <!-- SEARCH -->
+
+                <div class="search-box">
+
+                    <input
+                        type="text"
+                        placeholder="Search NEXUS OS..."
+                    >
+
+                </div>
+
+
+                <!-- NAV RIGHT -->
+
+                <div class="nav-right">
+
+
+                    <!-- SYSTEM STATUS -->
+
+                    <div class="system-status">
+                        • SYSTEM ONLINE
+                    </div>
+
+
+                    <!-- LIVE CLOCK -->
+
+                    <div
+                        class="clock"
+                        id="live-clock"
+                    >
+                        00:00:00
+                    </div>
+
+
+                    <!-- THEME BUTTON -->
+
+                    <button id="theme-toggle">
+                        🌙
+                    </button>
+
+
+                    <!-- PROFILE -->
+
+                    <div class="profile-box">
+                        DEV
+                    </div>
+
+                </div>
+
+            </header>
+
+
+            <!-- WELCOME SECTION -->
+
+            <section class="welcome-section">
+
+                <h1>
+    Welcome Back,
+    {{ username }}
+    🚀
+</h1>
+
+                <p>
+                    Your AI-powered workspace is ready.
+                </p>
+
+            </section>
+
+
+            <!-- WIDGET GRID -->
+
+            <section class="widget-grid">
+
+
+                <!-- XP CARD -->
+
+                <div class="widget-card">
+
+                    <h3>Daily XP</h3>
+
+                    <!-- LEVEL -->
+
+                    <h2
+                        class="xp-level"
+                        id="level-text"
+                    >
+                        LEVEL 1
+                    </h2>
+
+                    <!-- XP BAR -->
+
+                    <div class="xp-bar">
+
+                        <div
+                            class="xp-fill"
+                            id="xp-fill"
+                        ></div>
+
+                    </div>
+
+                    <!-- XP TEXT -->
+
+                    <p
+                        class="xp-text"
+                        id="xp-text"
+                    >
+                        0 / 100 XP
+                    </p>
+
+                </div>
+<!-- DAILY REWARD -->
+
+<div class="widget-card daily-reward-card">
+
+    <h3>🎁 Daily Reward</h3>
+
+    <p id="daily-reward-text">
+
+        Claim your daily reward and earn <strong>+25 XP</strong>!
+
+    </p>
+
+    <button id="claim-daily-reward">
+
+        Claim Reward
+
+    </button>
+
+</div>
+                
+
+
+                <!-- TASK SYSTEM -->
+
+                <div class="widget-card todo-card">
+
+                    <h3>Task System</h3>
+
+                    <!-- INPUT AREA -->
+
+                    <div class="todo-input-area">
+
+                        <input
+                            type="text"
+                            id="todo-input"
+                            placeholder="Enter a task..."
+                        >
+
+                        <button id="add-task-btn">
+                            Add
+                        </button>
+
+                    </div>
+
+                    <!-- TASK LIST -->
+
+                    <ul id="task-list"></ul>
+
+                </div>
+
+
+                <!-- NOTES SYSTEM -->
+<!-- ACHIEVEMENTS -->
+
+
+
+ <div class="widget-card achievements-card">
+
+    <h3>🏆 Achievements</h3>
+
+    <ul id="achievement-list">
+
+        <li>No achievements yet...</li>
+
+    </ul>
+
+</div>
+
+<!-- BADGES -->
+
+<div class="widget-card badges-card">
+
+    <h3>🏅 Badges</h3>
+
+    <div id="badges-container">
+
+        <div class="badge locked">
+
+            🔒 No Badges Yet
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+
+                <div class="widget-card notes-card">
+
+                    <h3>Developer Notes</h3>
+
+                    <!-- NOTES INPUT -->
+
+                    <textarea
+                        id="notes-input"
+                        placeholder="Write your development notes here..."
+                    ></textarea>
+
+                    <!-- SAVE BUTTON -->
+
+                    <button id="save-note-btn">
+                        Save Note
+                    </button>
+
+                    <!-- SAVED NOTE -->
+
+                    <div id="saved-note"></div>
+
+                </div>
+
+                <!-- DEVELOPER HUB -->
+
+<div class="widget-card developer-card">
+
+    <h3>💻 Developer Hub</h3>
+
+    <div id="developer-list">
+
+    </div>
+
+</div>
+<!-- LEARNING ROADMAP -->
+
+<div class="widget-card roadmap-card">
+
+    <h3>📖 Learning Roadmap</h3>
+
+    <div id="roadmap-list">
+
+    </div>
+
+</div>
+
+<!-- CODING RESOURCES -->
+
+<div class="widget-card resources-card">
+
+    <h3>📚 Coding Resources</h3>
+
+    <div id="resources-list">
+
+    </div>
+
+</div>
+<!-- PROJECT TRACKER -->
+
+<div class="widget-card project-card">
+
+    <h3>📂 Project Tracker</h3>
+
+    <div id="project-list">
+
+    </div>
+
+</div>
+
+<!-- GITHUB PROGRESS -->
+
+<div class="widget-card github-card">
+
+    <h3>🐙 GitHub Progress</h3>
+
+    <div id="github-info">
+
+    </div>
+
+</div>
+<!-- PASSWORD GENERATOR -->
+
+<div class="widget-card password-card">
+
+    <h3>🔐 Password Generator</h3>
+
+    <label>Password Length</label>
+
+    <input
+        type="number"
+        id="password-length"
+        value="12"
+        min="6"
+        max="32"
+    >
+
+    <div class="password-options">
+
+        <label>
+
+            <input
+                type="checkbox"
+                id="uppercase"
+                checked
+            >
+
+            Uppercase
+
+        </label>
+
+        <label>
+
+            <input
+                type="checkbox"
+                id="lowercase"
+                checked
+            >
+
+            Lowercase
+
+        </label>
+
+        <label>
+
+            <input
+                type="checkbox"
+                id="numbers"
+                checked
+            >
+
+            Numbers
+
+        </label>
+
+        <label>
+
+            <input
+                type="checkbox"
+                id="symbols"
+                checked
+            >
+
+            Symbols
+
+        </label>
+
+    </div>
+
+    <button id="generate-password">
+
+        Generate Password
+
+    </button>
+
+    <input
+        type="text"
+        id="generated-password"
+        readonly
+    >
+
+    <button id="copy-password">
+
+        📋 Copy
+
+    </button>
+
+</div>
+
+<!-- PASSWORD STRENGTH CHECKER -->
+
+<div class="widget-card strength-card">
+
+    <h3>🛡 Password Strength</h3>
+
+    <input
+        type="text"
+        id="strength-input"
+        placeholder="Enter password..."
+    >
+
+    <button id="check-strength">
+        Check Strength
+    </button>
+
+    <h4 id="strength-result">
+        Strength: --
+    </h4>
+
+</div>
+
+<!-- CYBER LEARNING TRACKER -->
+
+<div class="widget-card cyber-learning-card">
+
+    <h3>🛡 Cyber Learning Tracker</h3>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Networking Basics
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Linux Basics
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Cryptography
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Web Security
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            OWASP Top 10
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Burp Suite
+
+        </label>
+
+    </div>
+
+    <div class="cyber-topic">
+
+        <label>
+
+            <input type="checkbox" class="cyber-check">
+
+            Wireshark
+
+        </label>
+
+    </div>
+
+    <div class="cyber-progress">
+
+        <div id="cyber-progress-fill"></div>
+
+    </div>
+
+    <p id="cyber-progress-text">
+
+        0 / 7 Completed
+
+    </p>
+
+</div>
+
+<!-- SECURITY TIPS -->
+
+<div class="widget-card security-tips-card">
+
+    <h3>💡 Security Tips</h3>
+
+    <p id="security-tip">
+
+        Click the button to get a security tip.
+
+    </p>
+
+    <button id="next-security-tip">
+
+        Next Tip
+
+    </button>
+
+</div>
+<!-- CALENDAR -->
+
+<div class="widget-card calendar-card">
+
+    <h3>📅 Calendar</h3>
+
+    <div class="calendar-header">
+
+        <button id="prev-month">
+            ◀
+        </button>
+
+        <h4 id="month-year">
+            January 2026
+        </h4>
+
+        <button id="next-month">
+            ▶
+        </button>
+
+    </div>
+
+    <div class="calendar-days">
+
+        <div>Sun</div>
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thu</div>
+        <div>Fri</div>
+        <div>Sat</div>
+
+    </div>
+
+    <div id="calendar-grid">
+
+    </div>
+
+</div>
+
+
+<!-- DAILY GOALS -->
+
+<div class="widget-card goals-card">
+
+    <h3>📅 Daily Goals</h3>
+
+    <div id="goals-list">
+
+        <label>
+            <input type="checkbox" class="goal-check">
+            Complete 3 coding tasks
+        </label>
+
+        <label>
+            <input type="checkbox" class="goal-check">
+            Study for 30 minutes
+        </label>
+
+        <label>
+            <input type="checkbox" class="goal-check">
+            Solve one programming problem
+        </label>
+
+        <label>
+            <input type="checkbox" class="goal-check">
+            Read documentation
+        </label>
+
+    </div>
+
+    <div class="goal-progress">
+
+        <div
+            id="goal-fill"
+            class="goal-fill"
+        ></div>
+
+    </div>
+
+    <p id="goal-text">
+        0 / 4 Goals Completed
+    </p>
+
+</div>
+
+<!-- HABIT TRACKER -->
+
+<div class="widget-card habit-card">
+
+    <h3>🔥 Habit Tracker</h3>
+
+    <div id="habit-list">
+
+        <label>
+            <input type="checkbox" class="habit-check">
+            Wake up before 7 AM
+        </label>
+
+        <label>
+            <input type="checkbox" class="habit-check">
+            Practice Coding
+        </label>
+
+        <label>
+            <input type="checkbox" class="habit-check">
+            Read Documentation
+        </label>
+
+        <label>
+            <input type="checkbox" class="habit-check">
+            Exercise
+        </label>
+
+        <label>
+            <input type="checkbox" class="habit-check">
+            Drink 3L Water
+        </label>
+
+    </div>
+
+    <div class="habit-progress">
+
+        <div
+            id="habit-fill"
+            class="habit-fill"
+        ></div>
+
+    </div>
+
+    <p id="habit-text">
+
+        0 / 5 Habits Completed
+
+    </p>
+
+</div>
+
+
+                <!-- ECHO STATUS -->
+
+                <div class="widget-card">
+
+                    <h3>ECHO Status</h3>
+
+                    <p>Online</p>
+
+                </div>
+
+
+            </section>
+
+
+            <!-- ECHO PANEL -->
+
+            <section class="echo-panel">
+
+    <div class="echo-header">
+
+    <h2>🤖 ECHO AI Assistant</h2>
+
+    <div class="echo-status">
+
+        <span class="status-dot"></span>
+
+        Online
+
+    </div>
+
+</div>
+
+    <div class="echo-chat">
+
+        <div id="chat-messages">
+
+            <div class="echo-message">
+                🤖 Hello Developer! I'm ECHO.
+                How can I help you today?
+            </div>
+
+        </div>
+
+        <div class="echo-input-area">
+
+            <input
+                type="text"
+                id="echo-input"
+                placeholder="Ask ECHO anything..."
+            >
+
+            <button id="voice-btn">
+                🎤
+            </button>
+
+            <button id="send-btn">
+                Send
+            </button>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+        </main>
+
+    </div>
+
+
+    <!-- JAVASCRIPT -->
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+
+
+</body>
+
+</html>
+

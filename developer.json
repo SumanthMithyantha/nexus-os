@@ -1,0 +1,26 @@
+[
+    {
+        "skill": "HTML",
+        "progress": 80
+    },
+    {
+        "skill": "CSS",
+        "progress": 70
+    },
+    {
+        "skill": "JavaScript",
+        "progress": 50
+    },
+    {
+        "skill": "Python",
+        "progress": 85
+    },
+    {
+        "skill": "Flask",
+        "progress": 45
+    },
+    {
+        "skill": "Git & GitHub",
+        "progress": 30
+    }
+]
