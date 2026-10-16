@@ -68,3 +68,8 @@ htmlcov/
 # Flask
 # ==========================
 instance/
+
+# NEXUS OS Local Data
+users.json
+tasks.json
+users.local.backup.json
