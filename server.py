@@ -1,798 +1,510 @@
 """
-NEXUS OS Flask Backend
+NEXUS OS Flask backend.
+
+Run:   python server.py
+Dev:   set FLASK_DEBUG=1 for auto-reload (local use only - never expose debug mode).
 """
 
 import json
+import os
+import re
+import secrets
+import tempfile
+import threading
+from datetime import date, timedelta
+from functools import wraps
+from pathlib import Path
+
+from dotenv import load_dotenv
+from flask import Flask, jsonify, redirect, render_template, request, session
+from markupsafe import escape
+from werkzeug.security import check_password_hash, generate_password_hash
+
 from ai.brain import get_ai_response
-from flask import Flask
-from flask import jsonify
-from flask import render_template
-from flask import request
-from flask import redirect
-from flask import session
-from werkzeug.security import generate_password_hash
-from werkzeug.security import check_password_hash
+from ai.memory import clear_history
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+
+# =========================
+# CONFIG
+# =========================
+
+def _load_secret_key():
+    """SECRET_KEY from the environment, else a random key saved to .secret_key."""
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+
+    key_file = BASE_DIR / ".secret_key"
+    try:
+        key = key_file.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+    except FileNotFoundError:
+        pass
+
+    key = secrets.token_hex(32)
+    key_file.write_text(key, encoding="utf-8")
+    return key
+
 
 app = Flask(__name__)
+app.secret_key = _load_secret_key()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+)
 
-app.secret_key = "nexus_secret_key"
+XP_PER_LEVEL = 100
+TASK_XP = 20
+GOALS_XP = 20
+DAILY_XP = 25
+HABIT_XP = 50
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,24}$")
+MIN_PASSWORD = 6
+MAX_PASSWORD = 128
+MAX_TASK_LENGTH = 200
+MAX_CHAT_LENGTH = 2000
+
+ACHIEVEMENTS = [
+    ("🏆 Reached Level 2", lambda u: u["level"] >= 2),
+    ("⭐ Reached Level 5", lambda u: u["level"] >= 5),
+    ("🚀 XP Master", lambda u: u["xp"] >= 200),
+]
+
 
 # =========================
-# ECHO MEMORY
+# JSON STORAGE
 # =========================
 
-echo_memory = []
-
-# =========================
-# TASK STORAGE FUNCTIONS
-# =========================
-
-def load_tasks():
-    
-    with open("tasks.json", "r", encoding="utf-8") as file:
-
-        return json.load(file)
+class DataFileError(RuntimeError):
+    """A data file is missing or isn't valid JSON."""
 
 
-def save_tasks(tasks):
-    
-    with open("tasks.json", "w", encoding="utf-8") as file:
-
-        json.dump(tasks, file, indent=4)
+_lock = threading.RLock()
 
 
-# =========================
-# USER STORAGE FUNCTIONS
-# =========================
-
-def load_users():
-
-    with open("users.json", "r", encoding="utf-8") as file:
-
-        return json.load(file)
-
-def save_users(users):
-    
-    with open("users.json", "w", encoding="utf-8") as file:
-
-        json.dump(
-            users,
-            file,
-            indent=4,
-            ensure_ascii=False
+def read_json(filename, default=None):
+    path = BASE_DIR / filename
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        if default is not None:
+            return default
+        raise DataFileError(f"{filename} is missing.")
+    except json.JSONDecodeError as error:
+        raise DataFileError(
+            f"{filename} is not valid JSON ({error}). If it contains lines starting "
+            "with <<<<<<<, ======= or >>>>>>>, a git merge conflict was never resolved: "
+            "remove those lines (or run fix_users_json.py for users.json)."
         )
 
 
-# =========================
-# DEVELOPER HUB STORAGE
-# =========================
+def write_json(filename, data):
+    """Write atomically so a crash mid-write can't leave a half-written file."""
+    path = BASE_DIR / filename
+    fd, tmp_path = tempfile.mkstemp(dir=BASE_DIR, prefix=f".{filename}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+        os.replace(tmp_path, path)
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
 
-def load_developer():
-    
-    with open("developer.json", "r", encoding="utf-8") as file:
 
-        return json.load(file)
-    
-    # =========================
-# LEARNING ROADMAP API
-# =========================
+def load_users():
+    return read_json("users.json", default=[])
 
-@app.route("/api/roadmap")
-def get_roadmap():
 
-    if "user" not in session:
+def save_users(users):
+    write_json("users.json", users)
 
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
 
-    return jsonify(load_roadmap())
+def load_tasks():
+    return read_json("tasks.json", default=[])
 
-# =========================
-# PROJECT TRACKER API
-# =========================
 
-@app.route("/api/projects")
-def get_projects():
+def save_tasks(tasks):
+    write_json("tasks.json", tasks)
 
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    return jsonify(load_projects())
 
 # =========================
-# GITHUB API
+# USER / XP HELPERS
 # =========================
 
-@app.route("/api/github")
-def get_github():
+def level_for(xp):
+    return xp // XP_PER_LEVEL + 1
 
-    if "user" not in session:
 
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
+def find_user(users, username):
+    for user in users:
+        if user.get("username") == username:
+            return user
+    return None
 
-    return jsonify(load_github())
+
+def normalize_user(user):
+    """Fill in missing fields and drop old permanent reward flags (in memory)."""
+    user.setdefault("xp", 0)
+    user.setdefault("achievements", [])
+    user["level"] = level_for(user["xp"])
+
+    # Older versions stored rewards as permanent true/false flags. Rewards are
+    # now daily, so those flags are dropped and become claimable again today.
+    for legacy in ("daily_reward", "habit_reward", "goals_reward"):
+        if isinstance(user.get(legacy), bool):
+            del user[legacy]
+    return user
+
+
+def award_xp(user, amount):
+    user["xp"] += amount
+    user["level"] = level_for(user["xp"])
+    for label, unlocked in ACHIEVEMENTS:
+        if unlocked(user) and label not in user["achievements"]:
+            user["achievements"].append(label)
+
+
+def user_state(user):
+    today = date.today().isoformat()
+    return {
+        "xp": user["xp"],
+        "level": user["level"],
+        "achievements": user["achievements"],
+        "rewards": {
+            "daily": user.get("daily_reward_date") == today,
+            "habits": user.get("habit_reward_date") == today,
+            "goals": user.get("goals_reward_date") == today,
+        },
+    }
+
 
 # =========================
-# CODING RESOURCES API
+# AUTH HELPERS
 # =========================
 
-@app.route("/api/resources")
-def get_resources():
+def api_login_required(view):
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if "user" not in session:
+            return jsonify({"error": "Unauthorized"}), 401
+        return view(*args, **kwargs)
+    return wrapper
 
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    return jsonify(load_resources())
 
 # =========================
-# HOME
+# ERROR HANDLERS
+# =========================
+
+@app.errorhandler(DataFileError)
+def handle_data_error(error):
+    app.logger.error(error)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": str(error)}), 500
+    return (
+        "<h1>A data file needs fixing</h1>"
+        f"<p>{escape(str(error))}</p>"
+    ), 500
+
+
+@app.errorhandler(404)
+def handle_not_found(error):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Not found"}), 404
+    return error
+
+
+# =========================
+# PAGES
 # =========================
 
 @app.route("/")
 def home():
-
     if "user" not in session:
-
         return redirect("/login")
+    return render_template("index.html", username=session["user"])
 
-    return render_template(
-        "index.html",
-        username=session["user"]
-    )
-
-
-# =========================
-# LOGIN PAGE
-# =========================
 
 @app.route("/login", methods=["GET"])
 def login_page():
+    if "user" in session:
+        return redirect("/")
+    notice = "Account created. Sign in to continue." if request.args.get("registered") else None
+    return render_template("login.html", notice=notice)
 
-    return render_template("login.html")
-
-
-# =========================
-# LOGIN
-# =========================
 
 @app.route("/login", methods=["POST"])
 def login():
+    username = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
 
-    username = request.form.get("username")
+    user = find_user(load_users(), username)
+    valid = False
+    if user and user.get("password"):
+        try:
+            valid = check_password_hash(user["password"], password)
+        except ValueError:
+            valid = False
 
-    password = request.form.get("password")
+    if not valid:
+        return render_template(
+            "login.html",
+            error="Incorrect username or password.",
+            form_username=username,
+        ), 401
 
-    users = load_users()
+    session.clear()
+    session["user"] = user["username"]
+    session.permanent = True
+    return redirect("/")
 
-    for user in users:
-
-        if (
-    user["username"] == username
-    and
-    check_password_hash(
-        user["password"],
-        password
-    )
-):
-
-            session["user"] = username
-
-            return redirect("/")
-
-    return "Invalid username or password"
-
-
-# =========================
-# SIGNUP PAGE
-# =========================
 
 @app.route("/signup", methods=["GET"])
 def signup_page():
-
+    if "user" in session:
+        return redirect("/")
     return render_template("signup.html")
 
 
-# =========================
-# SIGNUP
-# =========================
-
 @app.route("/signup", methods=["POST"])
 def signup():
+    username = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
 
-    username = request.form.get("username")
+    def fail(message, status=400):
+        return render_template("signup.html", error=message, form_username=username), status
 
-    password = request.form.get("password")
+    if not USERNAME_RE.match(username):
+        return fail("Username must be 3–24 characters: letters, numbers, dots, dashes or underscores.")
+    if len(password) < MIN_PASSWORD:
+        return fail(f"Password must be at least {MIN_PASSWORD} characters.")
+    if len(password) > MAX_PASSWORD:
+        return fail(f"Password must be {MAX_PASSWORD} characters or fewer.")
 
-    users = load_users()
+    with _lock:
+        users = load_users()
+        if any(u.get("username", "").lower() == username.lower() for u in users):
+            return fail("That username is taken. Try another.", 409)
 
-    users.append({
+        users.append({
+            "username": username,
+            "password": generate_password_hash(password),
+            "xp": 0,
+            "level": 1,
+            "achievements": [],
+        })
+        save_users(users)
 
-    "username": username,
+    return redirect("/login?registered=1")
 
-    "password": generate_password_hash(password),
-
-    "xp": 0,
-
-    "level": 1,
-
-    "achievements":[]
-
-})
-    save_users(users)
-
-    return redirect("/login")
-
-# ========================
-# Chat
-# ========================
-
-@app.route("/api/chat", methods=["POST"])
-def ai_chat():
-    data = request.get_json()
-
-    user_message = data.get("message", "")
-
-    response = get_ai_response(user_message)
-
-    return jsonify({
-        "response": response
-    })
-    
-# =========================
-# LOGOUT
-# =========================
 
 @app.route("/logout")
 def logout():
-
-    session.pop("user", None)
-
+    session.clear()
     return redirect("/login")
 
 
 # =========================
-# DASHBOARD DATA
-# =========================
-
-@app.route("/api/data")
-def get_data():
-
-    return jsonify({
-
-        "message": "Connected to Flask Backend!",
-
-        "xp": 250,
-
-        "level": 5
-
-    })
-
-
-# =========================
-# GET TASKS
-# =========================
-
-@app.route("/api/tasks", methods=["GET"])
-def get_tasks():
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    tasks = load_tasks()
-
-    current_user = session["user"]
-
-    user_tasks = []
-
-    for task in tasks:
-
-        if task["username"] == current_user:
-
-            user_tasks.append(task)
-
-    return jsonify(user_tasks)
-
-
-# =========================
-# ADD TASK
-# =========================
-
-@app.route("/api/tasks", methods=["POST"])
-def add_task():
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    data = request.get_json()
-
-    task = data.get("task")
-
-    tasks = load_tasks()
-
-    if task:
-
-        tasks.append({
-
-            "username": session["user"],
-
-            "text": task,
-
-            "completed": False
-
-        })
-
-        save_tasks(tasks)
-
-        return jsonify({
-            "message": "Task added"
-        })
-
-    return jsonify({
-        "message": "Task cannot be empty"
-    })
-
-
-# =========================
-# COMPLETE TASK
-# =========================
-
-@app.route("/api/tasks/<int:index>", methods=["PUT"])
-def complete_task(index):
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    tasks = load_tasks()
-
-    current_user = session["user"]
-
-    user_tasks = [
-        task for task in tasks
-        if task["username"] == current_user
-    ]
-
-    if 0 <= index < len(user_tasks):
-
-        selected_task = user_tasks[index]
-
-        selected_task["completed"] = True
-
-        save_tasks(tasks)
-
-        return jsonify({
-            "message": "Task completed"
-        })
-
-    return jsonify({
-        "message": "Invalid task"
-    })
-
-
-# =========================
-# DELETE TASK
-# =========================
-
-@app.route("/api/tasks/<int:index>", methods=["DELETE"])
-def delete_task(index):
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    tasks = load_tasks()
-
-    current_user = session["user"]
-
-    user_tasks = [
-        task for task in tasks
-        if task["username"] == current_user
-    ]
-
-    if 0 <= index < len(user_tasks):
-
-        selected_task = user_tasks[index]
-
-        tasks.remove(selected_task)
-
-        save_tasks(tasks)
-
-        return jsonify({
-            "message": "Task deleted"
-        })
-
-    return jsonify({
-        "message": "Invalid task"
-    })
-
-
-# =========================
-# GET USER XP
-# =========================
-
-@app.route("/api/xp", methods=["GET"])
-def get_xp():
-
-    if "user" not in session:
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    users = load_users()
-
-    for user in users:
-
-        if user["username"] == session["user"]:
-
-            # Always calculate level from total XP
-            user["level"] = (user["xp"] // 100) + 1
-
-            # Make sure achievements exists
-            if "achievements" not in user:
-                user["achievements"] = []
-
-            save_users(users)
-
-            return jsonify({
-
-                "xp": user["xp"],
-
-                "level": user["level"],
-
-                "achievements": user["achievements"]
-
-            })
-
-    return jsonify({
-        "error": "User not found"
-    })
-# =========================
-# ADD XP
-# =========================
-
-@app.route("/api/xp", methods=["POST"])
-def add_xp():
-
-    if "user" not in session:
-        return jsonify({"error": "Unauthorized"}), 401
-
-    users = load_users()
-
-    for user in users:
-
-        if user["username"] == session["user"]:
-
-            # Add XP
-            print("XP route called")
-            print(user["xp"])
-            user["xp"] += 20
-
-            # Calculate level
-            user["level"] = (user["xp"] // 100) + 1
-
-            # Unlock achievements
-            if user["level"] >= 2 and "🏆 Reached Level 2" not in user["achievements"]:
-                user["achievements"].append("🏆 Reached Level 2")
-
-            if user["level"] >= 5 and "⭐ Reached Level 5" not in user["achievements"]:
-               user["achievements"].append("⭐ Reached Level 5")
-
-            if user["xp"] >= 200 and "🚀 XP Master" not in user["achievements"]:
-                user["achievements"].append("🚀 XP Master")
-
-            save_users(users)
-
-            return jsonify({
-                "xp": user["xp"],
-                "level": user["level"],
-                "achievements": user["achievements"]
-    })
-
-    return jsonify({"error": "User not found"})
-    
-  # =========================
 # ECHO AI
 # =========================
 
-@app.route("/api/echo", methods=["POST"])
-def echo():
+@app.route("/api/chat", methods=["POST"])
+@api_login_required
+def ai_chat():
+    data = request.get_json(silent=True) or {}
 
-    data = request.get_json()
+    message = str(data.get("message", "")).strip()[:MAX_CHAT_LENGTH]
 
-    message = data.get("message", "").lower()
-    
-    echo_memory.append({
+    username = session["user"]
 
-    "role": "user",
+    response = get_ai_response(username, message)
 
-    "message": message
+    return jsonify({"response": response})
 
-})
+@app.route("/api/chat/clear", methods=["POST"])
+@api_login_required
+def clear_ai_chat():
+    username = session["user"]
 
-    if "hello" in message or "hi" in message:
+    clear_history(username)
 
-        reply = "👋 Hello Developer! How can I help you today?"
-
-    elif "python" in message:
-
-        reply = "🐍 Python is a powerful language used for web development, AI, automation, and more."
-
-    elif "html" in message:
-
-        reply = "🌐 HTML provides the structure of every webpage."
-
-    elif "css" in message:
-
-        reply = "🎨 CSS is used to style and design webpages."
-
-    elif "javascript" in message:
-
-        reply = "⚡ JavaScript makes webpages interactive."
-
-    elif "nexus" in message:
-
-        reply = "🚀 NEXUS OS is your personal AI-powered developer dashboard."
-
-    else:
-
-        reply = "🤖 I'm still learning. Soon I'll become a real AI assistant powered by Gemini."
-
-    echo_memory.append({
-
-    "role": "echo",
-
-    "message": reply
-
-})
     return jsonify({
-        "reply": reply
+        "message": "ECHO conversation cleared successfully."
     })
-    
-# =========================
-# DEVELOPER HUB API
-# =========================
-
-@app.route("/api/developer")
-def get_developer():
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    return jsonify(load_developer())
-
 
 
 # =========================
-# ROADMAP STORAGE
+# TASKS
 # =========================
 
-def load_roadmap():
+@app.route("/api/tasks", methods=["GET"])
+@api_login_required
+def get_tasks():
+    username = session["user"]
+    return jsonify([t for t in load_tasks() if t.get("username") == username])
 
-    with open("roadmap.json", "r", encoding="utf-8") as file:
 
-        return json.load(file)
-    
-    # =========================
-# PROJECT TRACKER STORAGE
-# =========================
+@app.route("/api/tasks", methods=["POST"])
+@api_login_required
+def add_task():
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("task", "")).strip()
 
-def load_projects():
+    if not text:
+        return jsonify({"message": "Task cannot be empty"}), 400
+    if len(text) > MAX_TASK_LENGTH:
+        return jsonify({"message": f"Tasks can be up to {MAX_TASK_LENGTH} characters"}), 400
 
-    with open("projects.json", "r", encoding="utf-8") as file:
+    with _lock:
+        tasks = load_tasks()
+        tasks.append({"username": session["user"], "text": text, "completed": False})
+        save_tasks(tasks)
+    return jsonify({"message": "Task added"})
 
-        return json.load(file)
-    
-    # =========================
-# GITHUB STORAGE
-# =========================
 
-def load_github():
+@app.route("/api/tasks/<int:index>", methods=["PUT"])
+@api_login_required
+def complete_task(index):
+    username = session["user"]
 
-    with open("github.json", "r", encoding="utf-8") as file:
+    with _lock:
+        tasks = load_tasks()
+        mine = [t for t in tasks if t.get("username") == username]
+        if not 0 <= index < len(mine):
+            return jsonify({"message": "Invalid task"}), 404
 
-        return json.load(file)
-    
-    # =========================
-# CODING RESOURCES STORAGE
-# =========================
+        task = mine[index]
+        if task.get("completed"):
+            return jsonify({"message": "Task already completed", "awarded": 0})
 
-def load_resources():
+        task["completed"] = True
+        save_tasks(tasks)
 
-    with open("resources.json", "r", encoding="utf-8") as file:
-
-        return json.load(file)
-
-# =========================
-# HABIT REWARD
-# =========================
-
-@app.route("/api/habit-reward", methods=["POST"])
-def habit_reward():
-
-    if "user" not in session:
-
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
-
-    users = load_users()
-
-    for user in users:
-
-        if user["username"] == session["user"]:
-
-            # Prevent multiple rewards
-            if user.get("habit_reward", False):
-
-                return jsonify({
-                    "message": "Reward already claimed."
-                })
-
-            # Give 50 XP
-            user["xp"] += 50
-
-            # Update level
-            user["level"] = (user["xp"] // 100) + 1
-
-            # Habit Achievement
-            if "🏅 Habit Master" not in user["achievements"]:
-
-                user["achievements"].append(
-                    "🏅 Habit Master"
-                )
-
-            # Level achievements
-            if user["level"] >= 2 and "🏆 Reached Level 2" not in user["achievements"]:
-
-                user["achievements"].append(
-                    "🏆 Reached Level 2"
-                )
-
-            if user["level"] >= 5 and "⭐ Reached Level 5" not in user["achievements"]:
-
-                user["achievements"].append(
-                    "⭐ Reached Level 5"
-                )
-
-            if user["xp"] >= 200 and "🚀 XP Master" not in user["achievements"]:
-
-                user["achievements"].append(
-                    "🚀 XP Master"
-                )
-
-            user["habit_reward"] = True
-
+        # XP is granted here, once per task, so it can't be farmed from the client.
+        users = load_users()
+        user = find_user(users, username)
+        awarded = 0
+        if user:
+            normalize_user(user)
+            award_xp(user, TASK_XP)
             save_users(users)
+            awarded = TASK_XP
 
+    return jsonify({"message": "Task completed", "awarded": awarded})
+
+
+@app.route("/api/tasks/<int:index>", methods=["DELETE"])
+@api_login_required
+def delete_task(index):
+    username = session["user"]
+
+    with _lock:
+        tasks = load_tasks()
+        mine = [t for t in tasks if t.get("username") == username]
+        if not 0 <= index < len(mine):
+            return jsonify({"message": "Invalid task"}), 404
+
+        tasks.remove(mine[index])
+        save_tasks(tasks)
+    return jsonify({"message": "Task deleted"})
+
+
+# =========================
+# XP + REWARDS
+# =========================
+
+@app.route("/api/xp", methods=["GET"])
+@api_login_required
+def get_xp():
+    user = find_user(load_users(), session["user"])
+    if user is None:
+        session.clear()
+        return jsonify({"error": "Unauthorized"}), 401
+    return jsonify(user_state(normalize_user(user)))
+
+
+def claim_reward(kind, amount, achievement=None):
+    """Grant a once-per-day reward. kind is 'daily', 'habit' or 'goals'."""
+    field = f"{kind}_reward_date"
+    today = date.today().isoformat()
+
+    with _lock:
+        users = load_users()
+        user = find_user(users, session["user"])
+        if user is None:
+            session.clear()
+            return jsonify({"error": "Unauthorized"}), 401
+
+        normalize_user(user)
+        if user.get(field) == today:
             return jsonify({
-
-                "message": "🎉 +50 XP! Habit Master unlocked!",
-
-                "xp": user["xp"],
-
-                "level": user["level"],
-
-                "achievements": user["achievements"]
-
+                "already_claimed": True,
+                "awarded": 0,
+                "message": "Reward already claimed.",
+                **user_state(user),
             })
 
+        user[field] = today
+        award_xp(user, amount)
+        if achievement and achievement not in user["achievements"]:
+            user["achievements"].append(achievement)
+        save_users(users)
+
     return jsonify({
-        "error": "User not found"
+        "already_claimed": False,
+        "awarded": amount,
+        "message": f"+{amount} XP",
+        **user_state(user),
     })
-    
-    # =========================
-# DAILY REWARD
-# =========================
+
 
 @app.route("/api/daily-reward", methods=["POST"])
+@api_login_required
 def daily_reward():
+    return claim_reward("daily", DAILY_XP)
 
-    if "user" not in session:
 
-        return jsonify({
-            "error": "Unauthorized"
-        }), 401
+@app.route("/api/habit-reward", methods=["POST"])
+@api_login_required
+def habit_reward():
+    return claim_reward("habit", HABIT_XP, achievement="🏅 Habit Master")
 
-    users = load_users()
 
-    for user in users:
+@app.route("/api/goals-reward", methods=["POST"])
+@api_login_required
+def goals_reward():
+    return claim_reward("goals", GOALS_XP)
 
-        if user["username"] == session["user"]:
 
-            # Prevent multiple claims
-            if user.get("daily_reward", False):
+# =========================
+# READ-ONLY DASHBOARD DATA
+# =========================
 
-                return jsonify({
-                    "message": "Reward already claimed."
-                })
+def _register_data_route(name):
+    @api_login_required
+    def view():
+        return jsonify(read_json(f"{name}.json"))
+    app.add_url_rule(f"/api/{name}", endpoint=f"api_{name}", view_func=view)
 
-            # Give XP
-            user["xp"] += 25
 
-            # Update level
-            user["level"] = (user["xp"] // 100) + 1
+for _name in ("developer", "roadmap", "projects", "github", "resources"):
+    _register_data_route(_name)
 
-            # Make sure achievements exists
-            if "achievements" not in user:
 
-                user["achievements"] = []
-
-            # Unlock achievements
-
-            if (
-                user["level"] >= 2 and
-                "🏆 Reached Level 2" not in user["achievements"]
-            ):
-
-                user["achievements"].append(
-                    "🏆 Reached Level 2"
-                )
-
-            if (
-                user["level"] >= 5 and
-                "⭐ Reached Level 5" not in user["achievements"]
-            ):
-
-                user["achievements"].append(
-                    "⭐ Reached Level 5"
-                )
-
-            if (
-                user["xp"] >= 200 and
-                "🚀 XP Master" not in user["achievements"]
-            ):
-
-                user["achievements"].append(
-                    "🚀 XP Master"
-                )
-
-            # Mark reward claimed
-            user["daily_reward"] = True
-
-            save_users(users)
-
-            return jsonify({
-
-                "message": "🎉 +25 XP Daily Reward!",
-
-                "xp": user["xp"],
-
-                "level": user["level"],
-
-                "achievements": user["achievements"]
-
-            })
-
-    return jsonify({
-        "error": "User not found"
-    })
 # =========================
 # RUN SERVER
 # =========================
 
 if __name__ == "__main__":
-
-    app.run(debug=True)
-
+    app.run(
+        host="127.0.0.1",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )

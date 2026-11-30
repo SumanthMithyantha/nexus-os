@@ -1,839 +1,295 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>NEXUS OS</title>
-
-    <!-- CSS -->
-
-<link rel="stylesheet"
-href="{{ url_for('static', filename='css/style.css') }}">
-
-<link rel="stylesheet"
-href="{{ url_for('static', filename='css/developer.css') }}">
-
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard · NEXUS OS</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238fa6ff'/%3E%3Cpath d='M10 22V10l12 12V10' fill='none' stroke='%23131626' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@400..650&family=Geist+Mono:wght@400..500&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/developer.css') }}">
 </head>
-
-<body>
-
-    <!-- DASHBOARD CONTAINER -->
+<body data-user="{{ username }}">
+    <script>try{if(localStorage.getItem("nexus-theme")==="light")document.body.classList.add("light-mode")}catch(e){}</script>
+    {% include "_icons.html" %}
 
     <div class="dashboard-container">
 
-
-        <!-- SIDEBAR -->
-
+        <!-- Sidebar -->
         <aside class="sidebar">
-
-            <!-- LOGO -->
-
             <h1 class="logo">
+                <span class="logo-mark"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18V6l10 12V6"/></svg></span>
                 NEXUS OS
             </h1>
 
-            <!-- NAVIGATION -->
+            <nav aria-label="Primary">
+                <ul>
+                    <li><a href="#top" class="nav-link active" data-target="top"><svg class="i" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</a></li>
+                    <li><a href="#tasks" class="nav-link" data-target="tasks"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks</a></li>
+                    <li><a href="#developer" class="nav-link" data-target="developer"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Developer Hub</a></li>
+                    <li><a href="#echo" class="nav-link" data-target="echo"><svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>ECHO AI</a></li>
+                </ul>
+            </nav>
 
-            <ul>
-
-                <li>
-                    <a
-                        href="#"
-                        class="nav-link active"
-                    >
-                        Dashboard
-                    </a>
-                </li>
-
-                <li>
-                    <a
-                        href="#"
-                        class="nav-link"
-                    >
-                        Tasks
-                    </a>
-                </li>
-
-                <li>
-                    <a
-                        href="#"
-                        class="nav-link"
-                    >
-                        Developer Hub
-                    </a>
-                </li>
-                
-
-                <li>
-                    <a
-                        href="#"
-                        class="nav-link"
-                    >
-                        ECHO AI
-                    </a>
-                </li>
-
-                <li>
-                    <a
-                        href="#"
-                        class="nav-link"
-                    >
-                        Settings
-                    </a>
-                </li>
-
-            </ul>
-
+            <div class="sidebar-user">
+                <div class="profile-box" aria-hidden="true">{{ (username or "D")[0]|upper }}</div>
+                <div>
+                    <div class="sidebar-user-name">{{ username }}</div>
+                    <div class="sidebar-user-role">Developer</div>
+                </div>
+            </div>
         </aside>
 
-
-        <!-- MAIN CONTENT -->
-
-        <main class="main-content">
-
-
-            <!-- TOP NAVBAR -->
+        <!-- Main -->
+        <main class="main-content" id="top">
 
             <header class="top-navbar">
-
-
-                <!-- SEARCH -->
-
                 <div class="search-box">
-
-                    <input
-                        type="text"
-                        placeholder="Search NEXUS OS..."
-                    >
-
+                    <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+                    <input type="text" id="global-search" class="field" placeholder="Search widgets" aria-label="Search widgets" autocomplete="off">
+                    <span class="kbd" id="search-kbd">Ctrl K</span>
                 </div>
-
-
-                <!-- NAV RIGHT -->
 
                 <div class="nav-right">
-
-
-                    <!-- SYSTEM STATUS -->
-
-                    <div class="system-status">
-                        • SYSTEM ONLINE
-                    </div>
-
-
-                    <!-- LIVE CLOCK -->
-
-                    <div
-                        class="clock"
-                        id="live-clock"
-                    >
-                        00:00:00
-                    </div>
-
-
-                    <!-- THEME BUTTON -->
-
-                    <button id="theme-toggle">
-                        🌙
+                    <div class="system-status"><span class="status-dot" aria-hidden="true"></span>Online</div>
+                    <div class="clock" id="live-clock">00:00:00</div>
+                    <button id="theme-toggle" class="icon-btn bordered" type="button" aria-label="Toggle light and dark theme">
+                        <svg class="i sun" aria-hidden="true"><use href="#i-sun"/></svg>
+                        <svg class="i moon" aria-hidden="true"><use href="#i-moon"/></svg>
                     </button>
-
-
-                    <!-- PROFILE -->
-
-                    <div class="profile-box">
-                        DEV
-                    </div>
-
+                    <a href="/logout" class="icon-btn bordered" aria-label="Log out" title="Log out"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg></a>
                 </div>
-
             </header>
 
+            <section class="hero">
+                <div class="welcome-section">
+                    <p class="welcome-date" id="today-label"></p>
+                    <h1>Welcome back, {{ username }}</h1>
+                    <p>Your workspace is ready. Pick up where you left off.</p>
+                </div>
 
-            <!-- WELCOME SECTION -->
-
-            <section class="welcome-section">
-
-                <h1>
-    Welcome Back,
-    {{ username }}
-    🚀
-</h1>
-
-                <p>
-                    Your AI-powered workspace is ready.
-                </p>
-
+                <div class="widget-card xp-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-flame"/></svg><h3>Experience</h3></div>
+                    <div class="xp-row">
+                        <h2 class="xp-level" id="level-text">Level 1</h2>
+                        <p class="xp-text" id="xp-text">0 / 100 XP</p>
+                    </div>
+                    <div class="xp-bar" role="presentation"><div class="xp-fill" id="xp-fill"></div></div>
+                    <p class="hint">Finish tasks and daily goals to earn XP.</p>
+                </div>
             </section>
-
-
-            <!-- WIDGET GRID -->
 
             <section class="widget-grid">
 
-
-                <!-- XP CARD -->
-
-                <div class="widget-card">
-
-                    <h3>Daily XP</h3>
-
-                    <!-- LEVEL -->
-
-                    <h2
-                        class="xp-level"
-                        id="level-text"
-                    >
-                        LEVEL 1
-                    </h2>
-
-                    <!-- XP BAR -->
-
-                    <div class="xp-bar">
-
-                        <div
-                            class="xp-fill"
-                            id="xp-fill"
-                        ></div>
-
-                    </div>
-
-                    <!-- XP TEXT -->
-
-                    <p
-                        class="xp-text"
-                        id="xp-text"
-                    >
-                        0 / 100 XP
-                    </p>
-
-                </div>
-<!-- DAILY REWARD -->
-
-<div class="widget-card daily-reward-card">
-
-    <h3>🎁 Daily Reward</h3>
-
-    <p id="daily-reward-text">
-
-        Claim your daily reward and earn <strong>+25 XP</strong>!
-
-    </p>
-
-    <button id="claim-daily-reward">
-
-        Claim Reward
-
-    </button>
-
-</div>
-                
-
-
-                <!-- TASK SYSTEM -->
-
-                <div class="widget-card todo-card">
-
-                    <h3>Task System</h3>
-
-                    <!-- INPUT AREA -->
-
+                <!-- Tasks -->
+                <div class="widget-card todo-card" id="tasks">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg><h3>Tasks</h3></div>
                     <div class="todo-input-area">
-
-                        <input
-                            type="text"
-                            id="todo-input"
-                            placeholder="Enter a task..."
-                        >
-
-                        <button id="add-task-btn">
-                            Add
-                        </button>
-
+                        <input type="text" id="todo-input" class="field" placeholder="Add a task" aria-label="New task" autocomplete="off">
+                        <button id="add-task-btn" class="btn btn-primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Add task</button>
                     </div>
-
-                    <!-- TASK LIST -->
-
                     <ul id="task-list"></ul>
-
                 </div>
 
+                <!-- Daily reward -->
+                <div class="widget-card daily-reward-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gift"/></svg><h3>Daily reward</h3></div>
+                    <p id="daily-reward-text">Claim your daily reward and earn <strong>+25 XP</strong>.</p>
+                    <button id="claim-daily-reward" class="btn btn-reward" type="button">Claim reward</button>
+                </div>
 
-                <!-- NOTES SYSTEM -->
-<!-- ACHIEVEMENTS -->
+                <!-- Achievements -->
+                <div class="widget-card achievements-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-trophy"/></svg><h3>Achievements</h3></div>
+                    <ul id="achievement-list"></ul>
+                </div>
 
-
-
- <div class="widget-card achievements-card">
-
-    <h3>🏆 Achievements</h3>
-
-    <ul id="achievement-list">
-
-        <li>No achievements yet...</li>
-
-    </ul>
-
-</div>
-
-<!-- BADGES -->
-
-<div class="widget-card badges-card">
-
-    <h3>🏅 Badges</h3>
-
-    <div id="badges-container">
-
-        <div class="badge locked">
-
-            🔒 No Badges Yet
-
-        </div>
-
-    </div>
-
-</div>
-
-
-
-
+                <!-- Notes -->
                 <div class="widget-card notes-card">
-
-                    <h3>Developer Notes</h3>
-
-                    <!-- NOTES INPUT -->
-
-                    <textarea
-                        id="notes-input"
-                        placeholder="Write your development notes here..."
-                    ></textarea>
-
-                    <!-- SAVE BUTTON -->
-
-                    <button id="save-note-btn">
-                        Save Note
-                    </button>
-
-                    <!-- SAVED NOTE -->
-
-                    <div id="saved-note"></div>
-
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-note"/></svg><h3>Notes</h3></div>
+                    <textarea id="notes-input" class="field" placeholder="Write your development notes here" aria-label="Notes"></textarea>
+                    <div class="notes-foot">
+                        <div id="saved-note">Saves automatically as you type.</div>
+                        <button id="save-note-btn" class="btn btn-ghost" type="button">Save note</button>
+                    </div>
                 </div>
 
-                <!-- DEVELOPER HUB -->
-
-<div class="widget-card developer-card">
-
-    <h3>💻 Developer Hub</h3>
-
-    <div id="developer-list">
-
-    </div>
-
-</div>
-<!-- LEARNING ROADMAP -->
-
-<div class="widget-card roadmap-card">
-
-    <h3>📖 Learning Roadmap</h3>
-
-    <div id="roadmap-list">
-
-    </div>
-
-</div>
-
-<!-- CODING RESOURCES -->
-
-<div class="widget-card resources-card">
-
-    <h3>📚 Coding Resources</h3>
-
-    <div id="resources-list">
-
-    </div>
-
-</div>
-<!-- PROJECT TRACKER -->
-
-<div class="widget-card project-card">
-
-    <h3>📂 Project Tracker</h3>
-
-    <div id="project-list">
-
-    </div>
-
-</div>
-
-<!-- GITHUB PROGRESS -->
-
-<div class="widget-card github-card">
-
-    <h3>🐙 GitHub Progress</h3>
-
-    <div id="github-info">
-
-    </div>
-
-</div>
-<!-- PASSWORD GENERATOR -->
-
-<div class="widget-card password-card">
-
-    <h3>🔐 Password Generator</h3>
-
-    <label>Password Length</label>
-
-    <input
-        type="number"
-        id="password-length"
-        value="12"
-        min="6"
-        max="32"
-    >
-
-    <div class="password-options">
-
-        <label>
-
-            <input
-                type="checkbox"
-                id="uppercase"
-                checked
-            >
-
-            Uppercase
-
-        </label>
-
-        <label>
-
-            <input
-                type="checkbox"
-                id="lowercase"
-                checked
-            >
-
-            Lowercase
-
-        </label>
-
-        <label>
-
-            <input
-                type="checkbox"
-                id="numbers"
-                checked
-            >
-
-            Numbers
-
-        </label>
-
-        <label>
-
-            <input
-                type="checkbox"
-                id="symbols"
-                checked
-            >
-
-            Symbols
-
-        </label>
-
-    </div>
-
-    <button id="generate-password">
-
-        Generate Password
-
-    </button>
-
-    <input
-        type="text"
-        id="generated-password"
-        readonly
-    >
-
-    <button id="copy-password">
-
-        📋 Copy
-
-    </button>
-
-</div>
-
-<!-- PASSWORD STRENGTH CHECKER -->
-
-<div class="widget-card strength-card">
-
-    <h3>🛡 Password Strength</h3>
-
-    <input
-        type="text"
-        id="strength-input"
-        placeholder="Enter password..."
-    >
-
-    <button id="check-strength">
-        Check Strength
-    </button>
-
-    <h4 id="strength-result">
-        Strength: --
-    </h4>
-
-</div>
-
-<!-- CYBER LEARNING TRACKER -->
-
-<div class="widget-card cyber-learning-card">
-
-    <h3>🛡 Cyber Learning Tracker</h3>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Networking Basics
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Linux Basics
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Cryptography
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Web Security
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            OWASP Top 10
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Burp Suite
-
-        </label>
-
-    </div>
-
-    <div class="cyber-topic">
-
-        <label>
-
-            <input type="checkbox" class="cyber-check">
-
-            Wireshark
-
-        </label>
-
-    </div>
-
-    <div class="cyber-progress">
-
-        <div id="cyber-progress-fill"></div>
-
-    </div>
-
-    <p id="cyber-progress-text">
-
-        0 / 7 Completed
-
-    </p>
-
-</div>
-
-<!-- SECURITY TIPS -->
-
-<div class="widget-card security-tips-card">
-
-    <h3>💡 Security Tips</h3>
-
-    <p id="security-tip">
-
-        Click the button to get a security tip.
-
-    </p>
-
-    <button id="next-security-tip">
-
-        Next Tip
-
-    </button>
-
-</div>
-<!-- CALENDAR -->
-
-<div class="widget-card calendar-card">
-
-    <h3>📅 Calendar</h3>
-
-    <div class="calendar-header">
-
-        <button id="prev-month">
-            ◀
-        </button>
-
-        <h4 id="month-year">
-            January 2026
-        </h4>
-
-        <button id="next-month">
-            ▶
-        </button>
-
-    </div>
-
-    <div class="calendar-days">
-
-        <div>Sun</div>
-        <div>Mon</div>
-        <div>Tue</div>
-        <div>Wed</div>
-        <div>Thu</div>
-        <div>Fri</div>
-        <div>Sat</div>
-
-    </div>
-
-    <div id="calendar-grid">
-
-    </div>
-
-</div>
-
-
-<!-- DAILY GOALS -->
-
-<div class="widget-card goals-card">
-
-    <h3>📅 Daily Goals</h3>
-
-    <div id="goals-list">
-
-        <label>
-            <input type="checkbox" class="goal-check">
-            Complete 3 coding tasks
-        </label>
-
-        <label>
-            <input type="checkbox" class="goal-check">
-            Study for 30 minutes
-        </label>
-
-        <label>
-            <input type="checkbox" class="goal-check">
-            Solve one programming problem
-        </label>
-
-        <label>
-            <input type="checkbox" class="goal-check">
-            Read documentation
-        </label>
-
-    </div>
-
-    <div class="goal-progress">
-
-        <div
-            id="goal-fill"
-            class="goal-fill"
-        ></div>
-
-    </div>
-
-    <p id="goal-text">
-        0 / 4 Goals Completed
-    </p>
-
-</div>
-
-<!-- HABIT TRACKER -->
-
-<div class="widget-card habit-card">
-
-    <h3>🔥 Habit Tracker</h3>
-
-    <div id="habit-list">
-
-        <label>
-            <input type="checkbox" class="habit-check">
-            Wake up before 7 AM
-        </label>
-
-        <label>
-            <input type="checkbox" class="habit-check">
-            Practice Coding
-        </label>
-
-        <label>
-            <input type="checkbox" class="habit-check">
-            Read Documentation
-        </label>
-
-        <label>
-            <input type="checkbox" class="habit-check">
-            Exercise
-        </label>
-
-        <label>
-            <input type="checkbox" class="habit-check">
-            Drink 3L Water
-        </label>
-
-    </div>
-
-    <div class="habit-progress">
-
-        <div
-            id="habit-fill"
-            class="habit-fill"
-        ></div>
-
-    </div>
-
-    <p id="habit-text">
-
-        0 / 5 Habits Completed
-
-    </p>
-
-</div>
-
-
-                <!-- ECHO STATUS -->
-
-                <div class="widget-card">
-
-                    <h3>ECHO Status</h3>
-
-                    <p>Online</p>
-
+                <!-- Badges -->
+                <div class="widget-card badges-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-award"/></svg><h3>Badges</h3></div>
+                    <div id="badges-container"><div class="badge locked">No badges yet</div></div>
                 </div>
 
+                <!-- Developer hub -->
+                <div class="widget-card developer-card" id="developer">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg><h3>Developer Hub</h3></div>
+                    <div id="developer-list"></div>
+                </div>
 
+                <!-- Roadmap -->
+                <div class="widget-card roadmap-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><h3>Learning roadmap</h3></div>
+                    <div id="roadmap-list"></div>
+                </div>
+
+                <!-- Projects -->
+                <div class="widget-card project-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg><h3>Projects</h3></div>
+                    <div id="project-list"></div>
+                </div>
+
+                <!-- GitHub -->
+                <div class="widget-card github-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-branch"/></svg><h3>GitHub progress</h3></div>
+                    <div id="github-info"></div>
+                </div>
+
+                <!-- Daily goals -->
+                <div class="widget-card goals-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg><h3>Daily goals</h3></div>
+                    <div id="goals-list" class="checklist">
+                        <label><input type="checkbox" class="goal-check">Complete 3 coding tasks</label>
+                        <label><input type="checkbox" class="goal-check">Study for 30 minutes</label>
+                        <label><input type="checkbox" class="goal-check">Solve one programming problem</label>
+                        <label><input type="checkbox" class="goal-check">Read documentation</label>
+                    </div>
+                    <div class="progress-block">
+                        <div class="goal-progress"><div id="goal-fill" class="goal-fill"></div></div>
+                        <p id="goal-text">0 / 4 goals completed</p>
+                    </div>
+                </div>
+
+                <!-- Habits -->
+                <div class="widget-card habit-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg><h3>Habits</h3></div>
+                    <div id="habit-list" class="checklist">
+                        <label><input type="checkbox" class="habit-check">Wake up before 7 AM</label>
+                        <label><input type="checkbox" class="habit-check">Practice coding</label>
+                        <label><input type="checkbox" class="habit-check">Read documentation</label>
+                        <label><input type="checkbox" class="habit-check">Exercise</label>
+                        <label><input type="checkbox" class="habit-check">Drink 3 L of water</label>
+                    </div>
+                    <div class="progress-block">
+                        <div class="habit-progress"><div id="habit-fill" class="habit-fill"></div></div>
+                        <p id="habit-text">0 / 5 habits completed</p>
+                    </div>
+                </div>
+
+                <!-- Calendar -->
+                <div class="widget-card calendar-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><h3>Calendar</h3></div>
+                    <div class="calendar-header">
+                        <button id="prev-month" class="icon-btn bordered" type="button" aria-label="Previous month"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button>
+                        <h4 id="month-year"></h4>
+                        <button id="next-month" class="icon-btn bordered" type="button" aria-label="Next month"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button>
+                    </div>
+                    <div class="calendar-days">
+                        <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+                    </div>
+                    <div id="calendar-grid"></div>
+                </div>
+
+                <!-- Cyber learning -->
+                <div class="widget-card cyber-learning-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><h3>Cybersecurity learning</h3></div>
+                    <div class="checklist">
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Networking basics</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Linux basics</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Cryptography</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Web security</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">OWASP Top 10</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Burp Suite</label>
+                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Wireshark</label>
+                    </div>
+                    <div class="progress-block">
+                        <div class="cyber-progress"><div id="cyber-progress-fill"></div></div>
+                        <p id="cyber-progress-text">0 / 7 completed</p>
+                    </div>
+                </div>
+
+                <!-- Security tips -->
+                <div class="widget-card security-tips-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg><h3>Security tip</h3></div>
+                    <p id="security-tip" aria-live="polite"></p>
+                    <button id="next-security-tip" class="btn btn-ghost" type="button"><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>Next tip</button>
+                </div>
+
+                <!-- Resources -->
+                <div class="widget-card resources-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>Coding resources</h3></div>
+                    <div id="resources-list"></div>
+                </div>
+
+                <!-- Password generator -->
+                <div class="widget-card password-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Password generator</h3></div>
+                    <div class="form-row">
+                        <div class="field-group">
+                            <label class="field-label" for="password-length">Length</label>
+                            <input type="number" id="password-length" class="field" value="12" min="6" max="32">
+                        </div>
+                        <div class="password-options" role="group" aria-label="Character types">
+                            <label><input type="checkbox" id="uppercase" checked>Uppercase</label>
+                            <label><input type="checkbox" id="lowercase" checked>Lowercase</label>
+                            <label><input type="checkbox" id="numbers" checked>Numbers</label>
+                            <label><input type="checkbox" id="symbols" checked>Symbols</label>
+                        </div>
+                    </div>
+                    <div class="output-row">
+                        <input type="text" id="generated-password" class="field" placeholder="Your password appears here" aria-label="Generated password" readonly>
+                        <button id="copy-password" class="btn btn-ghost" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl-default">Copy</span><span class="lbl-done">Copied</span></button>
+                    </div>
+                    <button id="generate-password" class="btn btn-primary" type="button" style="align-self:flex-start">Generate password</button>
+                </div>
+
+                <!-- Password strength -->
+                <div class="widget-card strength-card">
+                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><h3>Password strength</h3></div>
+                    <input type="text" id="strength-input" class="field" placeholder="Type a password to check" aria-label="Password to check" autocomplete="off">
+                    <div class="meter" id="strength-meter" data-level="0"><i></i><i></i><i></i></div>
+                    <h4 id="strength-result" data-level="0">Strength: not checked</h4>
+                    <button id="check-strength" class="btn btn-ghost" type="button" style="align-self:flex-start">Check strength</button>
+                </div>
+
+                <p class="search-empty" id="search-empty" hidden></p>
             </section>
 
-
-            <!-- ECHO PANEL -->
-
-            <section class="echo-panel">
-
-    <div class="echo-header">
-
-    <h2>🤖 ECHO AI Assistant</h2>
+            <!-- ECHO -->
+            <section class="echo-panel" id="echo">
+                <div class="echo-header">
+    <div class="echo-title">
+        <svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>
+        <h2>ECHO</h2>
+    </div>
 
     <div class="echo-status">
-
-        <span class="status-dot"></span>
-
+        <span class="status-dot" aria-hidden="true"></span>
         Online
-
     </div>
 
+    <button id="clear-chat-btn" class="btn btn-ghost" type="button">
+        Clear chat
+    </button>
 </div>
-
-    <div class="echo-chat">
-
-        <div id="chat-messages">
-
-            <div class="echo-message">
-                🤖 Hello Developer! I'm ECHO.
-                How can I help you today?
-            </div>
-
-        </div>
-
-        <div class="echo-input-area">
-
-            <input
-                type="text"
-                id="echo-input"
-                placeholder="Ask ECHO anything..."
-            >
-
-            <button id="voice-btn">
-                🎤
-            </button>
-
-            <button id="send-btn">
-                Send
-            </button>
-
-        </div>
-
-    </div>
-
-</section>
-
+                <div class="echo-chat">
+                    <div id="chat-messages" aria-live="polite">
+                        <div class="echo-message">Hi, I’m ECHO. What are you working on today?</div>
+                    </div>
+                    <div class="echo-input-area">
+                        <input type="text" id="echo-input" class="field" placeholder="Ask ECHO anything" aria-label="Message ECHO" autocomplete="off">
+                        <button id="voice-btn" class="icon-btn bordered" type="button" aria-label="Voice input"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
+                        <button id="send-btn" class="btn btn-primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
+                    </div>
+                </div>
+            </section>
 
         </main>
-
     </div>
 
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
 
-    <!-- JAVASCRIPT -->
-
-<script src="{{ url_for('static', filename='js/app.js') }}"></script>
-
-
-
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
-
 </html>
-

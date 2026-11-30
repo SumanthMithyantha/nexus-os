@@ -1,77 +1,89 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>Signup - NEXUS OS</title>
-
-    <link
-        rel="stylesheet"
-        href="{{ url_for('static', filename='css/style.css') }}"
-    >
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create account · NEXUS OS</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238fa6ff'/%3E%3Cpath d='M10 22V10l12 12V10' fill='none' stroke='%23131626' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@400..650&family=Geist+Mono:wght@400..500&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-
 <body>
+    <script>try{if(localStorage.getItem("nexus-theme")==="light")document.body.classList.add("light-mode")}catch(e){}</script>
+    <div class="auth-shell">
 
-    <div class="auth-container">
-
-        <div class="auth-card">
-
-            <h1>
+        <aside class="auth-aside">
+            <div class="logo">
+                <span class="logo-mark"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18V6l10 12V6"/></svg></span>
                 NEXUS OS
-            </h1>
+            </div>
+            <div>
+                <h2>Start at level 1.</h2>
+                <p>Create an account and your first completed task is already worth XP.</p>
+            </div>
+            <div class="auth-xp" aria-hidden="true">
+                <div class="xp-row">
+                    <span class="xp-level">Level 1</span>
+                    <span class="xp-text">0 / 100 XP</span>
+                </div>
+                <div class="xp-bar"><div class="xp-fill" style="width:8%"></div></div>
+            </div>
+        </aside>
 
-            <h2>
-                Signup
-            </h2>
+        <main class="auth-main">
+            <div class="auth-card" id="auth-card">
+                <div class="logo">
+                    <span class="logo-mark"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18V6l10 12V6"/></svg></span>
+                    NEXUS OS
+                </div>
 
-            <form action="/signup" method="POST">
+                <h1>Create your account</h1>
+                <p class="auth-sub">It takes a few seconds. No email required.</p>
+                {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
 
-                <input
-                    type="text"
-                    name="username"
-                    placeholder="Username"
-                    required
-                >
+                <form action="/signup" method="POST">
+                    <div class="form-field">
+                        <label class="field-label" for="username">Username</label>
+                        <input class="field" type="text" id="username" name="username" value="{{ form_username or '' }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {% if not form_username %}autofocus{% endif %} minlength="3" maxlength="24" pattern="[A-Za-z0-9_.\-]+" aria-describedby="username-hint">
+                        <p class="field-hint" id="username-hint">3–24 characters: letters, numbers, dots, dashes, underscores.</p>
+                    </div>
 
-                <input
-                    type="password"
-                    name="password"
-                    placeholder="Password"
-                    required
-                >
+                    <div class="form-field">
+                        <label class="field-label" for="password">Password</label>
+                        <div class="pw-wrap">
+                            <input class="field" type="password" id="password" name="password" autocomplete="new-password" required minlength="6" maxlength="128" aria-describedby="password-hint">
+                            <button class="icon-btn pw-toggle" type="button" id="pw-toggle" aria-label="Show password" aria-pressed="false">
+                                <svg class="i on" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                <svg class="i off" aria-hidden="true" viewBox="0 0 24 24"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.17 3.19"/><path d="M6.61 6.61A17.5 17.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>
+                            </button>
+                        </div>
+                        <p class="field-hint" id="password-hint">At least 6 characters.</p>
+                    </div>
 
-                <button type="submit">
+                    <button type="submit" class="btn btn-primary">Create account</button>
+                </form>
 
-                    Signup
-
-                </button>
-
-            </form>
-
-            <p>
-
-                Already have an account?
-
-                <a href="/login">
-                    Login
-                </a>
-
-            </p>
-
-        </div>
-
+                <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+            </div>
+        </main>
     </div>
 
+    <script>
+        (function () {
+            var input = document.getElementById("password");
+            var toggle = document.getElementById("pw-toggle");
+            toggle.addEventListener("click", function () {
+                var show = input.type === "password";
+                input.type = show ? "text" : "password";
+                toggle.setAttribute("aria-pressed", String(show));
+                toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            });
+            document.querySelector("form").addEventListener("submit", function () {
+                document.getElementById("auth-card").classList.add("is-loading");
+            });
+        })();
+    </script>
 </body>
-
 </html>
-

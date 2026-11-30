@@ -73,3 +73,8 @@ instance/
 users.json
 tasks.json
 users.local.backup.json
+
+# ECHO conversation memory
+data/echo_memory.json
+
+.secret_key

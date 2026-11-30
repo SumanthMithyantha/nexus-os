@@ -1,8 +1,104 @@
 // ==========================
-// GLOBAL STATE
+// SESSION + STORAGE HELPERS
 // ==========================
 
-let xpAlreadyAwarded = false;
+// Send people back to the login page if their session has expired.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+    const response = await nativeFetch(...args);
+    if (response.status === 401) {
+        window.location.href = "/login";
+    }
+    return response;
+};
+
+// Notes, chat history and trackers are stored per user, so accounts that share
+// a browser don't see each other's data.
+const STORE_PREFIX = "nexus:" + (document.body.dataset.user || "guest") + ":";
+const localStore = {
+    getItem: key => localStorage.getItem(STORE_PREFIX + key),
+    setItem: (key, value) => localStorage.setItem(STORE_PREFIX + key, value)
+};
+
+// One-time move of data saved by older versions (shared by all accounts) into
+// the first account that opens the dashboard.
+(function migrateLegacyStorage() {
+    try {
+        if (localStorage.getItem("nexus:migrated")) return;
+        const legacyKeys = ["nexusNotes", "echoHistory"];
+        for (let i = 0; i < 10; i++) legacyKeys.push("cyber" + i);
+        legacyKeys.forEach(key => {
+            const value = localStorage.getItem(key);
+            if (value !== null && localStorage.getItem(STORE_PREFIX + key) === null) {
+                localStorage.setItem(STORE_PREFIX + key, value);
+            }
+            localStorage.removeItem(key);
+        });
+        for (let i = 0; i < 10; i++) localStorage.removeItem("habit" + i);
+        localStorage.setItem("nexus:migrated", "1");
+    } catch (e) {}
+})();
+
+// Habits and goals reset every day.
+const todayKey = new Date().toLocaleDateString("en-CA");
+
+function loadDaily(name, count) {
+    try {
+        const saved = JSON.parse(localStore.getItem(name) || "null");
+        if (saved && saved.date === todayKey && Array.isArray(saved.checked)) {
+            return saved.checked;
+        }
+    } catch (e) {}
+    return new Array(count).fill(false);
+}
+
+function saveDaily(name, checks) {
+    localStore.setItem(name, JSON.stringify({
+        date: todayKey,
+        checked: Array.from(checks).map(c => c.checked)
+    }));
+}
+
+// Rewards are decided by the server: one claim per day.
+async function claimReward(url) {
+    const response = await fetch(url, { method: "POST" });
+    const data = await response.json();
+    if (!data.already_claimed && data.awarded) {
+        showToast(data.message, "reward");
+    }
+    loadXP();
+    loadAchievements();
+    loadBadges();
+    return data;
+}
+
+// ==========================
+// UI HELPERS
+// ==========================
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+}
+
+function showToast(message, type = "info") {
+    if (!message) return;
+    const region = document.getElementById("toast-region");
+    if (!region) return;
+    const toast = document.createElement("div");
+    toast.className = "toast";
+    toast.dataset.type = type;
+    toast.textContent = message;
+    region.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.add("out");
+        toast.addEventListener("animationend", () => toast.remove(), { once: true });
+    }, 2800);
+}
+
+// ==========================
+// GLOBAL STATE
+// ==========================
 
 // ==========================
 // LIVE CLOCK
@@ -28,7 +124,9 @@ const themeToggle = document.getElementById("theme-toggle");
 
 if (themeToggle) {
     themeToggle.addEventListener("click", () => {
-        document.body.classList.toggle("light-mode");
+        const light = document.body.classList.toggle("light-mode");
+        themeToggle.setAttribute("aria-pressed", String(light));
+        try { localStorage.setItem("nexus-theme", light ? "light" : "dark"); } catch (e) {}
     });
 }
 
@@ -45,12 +143,19 @@ async function loadXP() {
     const response = await fetch("/api/xp");
 
     const data = await response.json();
-
+    if (data.error) return;
     const xp = data.xp;
 
     const level = data.level;
 
-    levelText.textContent = `LEVEL ${level}`;
+    levelText.textContent = `Level ${level}`;
+    if (window.__nexusLevel && level > window.__nexusLevel) {
+        levelText.classList.remove("level-up");
+        void levelText.offsetWidth;
+        levelText.classList.add("level-up");
+        showToast(`Level ${level} reached`, "reward");
+    }
+    window.__nexusLevel = level;
 
     // Current level starts at
     const levelStart = (level - 1) * 100;
@@ -65,7 +170,9 @@ async function loadXP() {
 
     const percent = (currentXP / 100) * 100;
 
-animateProgressBar(xpFill, percent);}
+animateProgressBar(xpFill, percent);
+    syncRewardUI(data.rewards);
+}
 
 
 // ==========================
@@ -81,8 +188,8 @@ async function loadAchievements() {
     const achievementList =
     document.getElementById("achievement-list");
 
+    if (!data.achievements) return;
     achievementList.innerHTML = "";
-
     data.achievements.forEach(item => {
 
         const li = document.createElement("li");
@@ -103,10 +210,10 @@ async function loadAchievements() {
 const notesInput = document.getElementById("notes-input");
 
 if (notesInput) {
-    notesInput.value = localStorage.getItem("nexusNotes") || "";
+    notesInput.value = localStore.getItem("nexusNotes") || "";
 
     notesInput.addEventListener("input", () => {
-        localStorage.setItem("nexusNotes", notesInput.value);
+        localStore.setItem("nexusNotes", notesInput.value);
     });
 }
 
@@ -134,11 +241,9 @@ async function loadTasks() {
         }
 
         li.innerHTML = `
-            <span>${task.text}</span>
-            <div class="task-buttons">
-                <button onclick="completeTask(${index})">✅</button>
-                <button onclick="deleteTask(${index})">❌</button>
-            </div>
+            <button class="check-btn" aria-label="Mark as done" ${task.completed ? "disabled" : ""} onclick="completeTask(${index})"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button>
+            <span class="task-text">${escapeHtml(task.text)}</span>
+            <button class="icon-btn delete-btn" aria-label="Delete task" onclick="deleteTask(${index})"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg></button>
         `;
 
         taskList.appendChild(li);
@@ -157,22 +262,31 @@ async function addTask() {
 
     todoInput.value = "";
 
-    loadTasks();
+    await loadTasks();
+    const newest = taskList.lastElementChild;
+    if (newest) newest.classList.add("enter");
     loadXP();
     loadAchievements();
 }
 
 async function completeTask(index) {
-    await fetch(`/api/tasks/${index}`, { method: "PUT" });
-
-    await fetch("/api/xp", { method: "POST" });
-
+    const row = taskList.children[index];
+    if (row) row.classList.add("completed");
+    const response = await fetch(`/api/tasks/${index}`, { method: "PUT" });
+    const data = await response.json().catch(() => ({}));
+    if (data.awarded) showToast(`Task done. +${data.awarded} XP`, "reward");
     loadTasks();
     loadXP();
     loadAchievements();
+    loadBadges();
 }
 
 async function deleteTask(index) {
+    const row = taskList.children[index];
+    if (row) {
+        row.classList.add("leaving");
+        await new Promise(resolve => setTimeout(resolve, 180));
+    }
     await fetch(`/api/tasks/${index}`, { method: "DELETE" });
     loadTasks();
 }
@@ -199,7 +313,7 @@ async function loadDeveloper() {
 
         div.innerHTML = `
             <div class="skill-name">
-                <span>${skill.skill}</span>
+                <span>${escapeHtml(skill.skill)}</span>
                 <span>${skill.progress}%</span>
             </div>
 
@@ -234,7 +348,7 @@ async function loadRoadmap() {
         sectionDiv.className = "roadmap-section";
 
         sectionDiv.innerHTML = `
-            <h4>${section.category}</h4>
+            <h4>${escapeHtml(section.category)}</h4>
         `;
 
         section.topics.forEach(topic => {
@@ -243,20 +357,14 @@ async function loadRoadmap() {
 
             topicDiv.className = "roadmap-topic";
 
-            let icon = "⬜";
-
-            if (topic.status === "Completed") {
-
-                icon = "✅";
-
-            } else if (topic.status === "In Progress") {
-
-                icon = "🟡";
-
-            }
-
+            const state = topic.status === "Completed" ? "done"
+                : topic.status === "In Progress" ? "progress" : "todo";
+            const label = state === "done" ? "Done"
+                : state === "progress" ? "In progress" : "Planned";
             topicDiv.innerHTML = `
-                ${icon} ${topic.name}
+                <span class="status-dot" data-state="${state}"></span>
+                <span class="topic-name">${escapeHtml(topic.name)}</span>
+                <span class="topic-state">${label}</span>
             `;
 
             sectionDiv.appendChild(topicDiv);
@@ -293,10 +401,12 @@ async function loadResources() {
         a.href = resource.url;
 
         a.target = "_blank";
+        a.rel = "noopener noreferrer";
 
         a.innerHTML = `
-            <span>${resource.icon}</span>
-            <span>${resource.name}</span>
+            <span class="res-icon">${resource.icon}</span>
+            <span class="res-name">${escapeHtml(resource.name)}</span>
+            <svg class="i res-go" aria-hidden="true"><use href="#i-external"/></svg>
         `;
 
         resourcesList.appendChild(a);
@@ -329,7 +439,7 @@ async function loadProjects() {
 
             <div class="project-name">
 
-                <span>${project.name}</span>
+                <span>${escapeHtml(project.name)}</span>
 
                 <span>${project.progress}%</span>
 
@@ -365,40 +475,16 @@ async function loadGithub() {
         document.getElementById("github-info");
 
     githubInfo.innerHTML = `
-
-        <div class="github-stat">
-            📂 Repositories
-            <span>${github.repositories}</span>
-        </div>
-
-        <div class="github-stat">
-            💾 Commits
-            <span>${github.commits}</span>
-        </div>
-
-        <div class="github-stat">
-            🔀 Pull Requests
-            <span>${github.pull_requests}</span>
-        </div>
-
-        <div class="github-stat">
-            👥 Followers
-            <span>${github.followers}</span>
-        </div>
-
+        <dl class="stat-list">
+            <div class="stat"><dt>Repositories</dt><dd>${github.repositories}</dd></div>
+            <div class="stat"><dt>Commits</dt><dd>${github.commits}</dd></div>
+            <div class="stat"><dt>Pull requests</dt><dd>${github.pull_requests}</dd></div>
+            <div class="stat"><dt>Followers</dt><dd>${github.followers}</dd></div>
+        </dl>
         <div class="github-progress">
-
-            <div
-                class="github-fill"
-                style="width:${github.progress}%">
-            </div>
-
+            <div class="github-fill" style="width:${github.progress}%"></div>
         </div>
-
-        <p class="github-text">
-            Contribution Level : ${github.progress}%
-        </p>
-
+        <p class="github-text">Contribution level <strong>${github.progress}%</strong></p>
     `;
 
 }
@@ -410,8 +496,11 @@ const sendBtn = document.getElementById("send-btn");
 const voiceBtn = document.getElementById("voice-btn");
 const echoInput = document.getElementById("echo-input");
 const chatMessages = document.getElementById("chat-messages");
+const clearChatBtn = document.getElementById("clear-chat-btn");
 
 let chatHistory = [];
+
+
 
 // --------------------------
 // Load Chat History
@@ -422,7 +511,7 @@ window.addEventListener("load", loadChatHistory);
 function loadChatHistory() {
 
     const savedHistory =
-        JSON.parse(localStorage.getItem("echoHistory"));
+        JSON.parse(localStore.getItem("echoHistory"));
 
     if (!savedHistory) return;
 
@@ -438,6 +527,60 @@ function loadChatHistory() {
 
 }
 
+// --------------------------
+// Clear Chat History
+// --------------------------
+
+async function clearChatHistory() {
+
+    try {
+
+        const response = await fetch("/api/chat/clear", {
+            method: "POST"
+        });
+
+        if (!response.ok) {
+            throw new Error("Could not clear conversation.");
+        }
+
+        // Clear frontend chat history.
+        chatHistory = [];
+
+        // Remove saved browser history.
+        localStore.setItem("echoHistory", JSON.stringify(chatHistory));
+
+        // Remove messages from the chat window.
+        chatMessages.innerHTML = "";
+
+        // Show a fresh welcome message.
+        addMessage(
+            "History cleared. What would you like to work on next?",
+            "echo"
+        );
+
+    } catch (error) {
+
+        console.error("Clear chat error:", error);
+
+        showToast("Unable to clear chat history.", "error");
+
+    }
+
+} 
+
+if (clearChatBtn) {
+    clearChatBtn.addEventListener("click", () => {
+
+        const confirmed = confirm(
+            "Are you sure you want to clear your ECHO conversation?"
+        );
+
+        if (confirmed) {
+            clearChatHistory();
+        }
+
+    });
+}
 // --------------------------
 // Display Message
 // --------------------------
@@ -481,7 +624,7 @@ async function sendMessage() {
 
     });
 
-    localStorage.setItem(
+    localStore.setItem(
 
         "echoHistory",
 
@@ -496,10 +639,9 @@ async function sendMessage() {
     const typing =
         document.createElement("div");
 
-    typing.className = "echo-message";
-
-    typing.textContent =
-        "🤖 ECHO is thinking...";
+    typing.className = "echo-message typing";
+    typing.setAttribute("aria-label", "ECHO is typing");
+    typing.innerHTML = "<span></span><span></span><span></span>";
 
     chatMessages.appendChild(typing);
 
@@ -536,14 +678,15 @@ async function sendMessage() {
 
         typing.remove();
 
-        addMessage(data.response, "echo");
+        const reply = data.response || data.error || "ECHO didn’t send a reply. Try again.";
+        addMessage(reply, "echo");
 
 chatHistory.push({
     sender: "echo",
-    message: data.response
+    message: reply
 });
 
-        localStorage.setItem(
+        localStore.setItem(
 
             "echoHistory",
 
@@ -558,7 +701,7 @@ chatHistory.push({
         typing.remove();
 
         addMessage(
-            "⚠ Unable to contact ECHO.",
+            "I couldn’t reach the server. Check your connection and try again.",
             "echo"
         );
 
@@ -598,53 +741,30 @@ if (echoInput) {
 
 }
 // ==========================
-// DAILY GOALS + XP CONNECTION
+// DAILY GOALS (reset every day)
 // ==========================
-
 const goalChecks = document.querySelectorAll(".goal-check");
 const goalFill = document.getElementById("goal-fill");
 const goalText = document.getElementById("goal-text");
 
-function updateGoals() {
-    let completed = 0;
-
-    goalChecks.forEach(goal => {
-        if (goal.checked) completed++;
-    });
-
+function updateGoals(userInitiated = false) {
     const total = goalChecks.length;
-    const percentage = (completed / total) * 100;
+    const completed = Array.from(goalChecks).filter(g => g.checked).length;
 
-    goalFill.style.width = percentage + "%";
-    goalText.textContent = `${completed} / ${total} Goals Completed`;
+    goalFill.style.width = (completed / total) * 100 + "%";
+    goalText.textContent = `${completed} / ${total} goals completed`;
+    saveDaily("goals", goalChecks);
 
-    // ==========================
-    // XP TRIGGER
-    // ==========================
-
-    if (completed === total && !xpAlreadyAwarded) {
-        awardGoalXP();
-        xpAlreadyAwarded = true;
-    }
-
-    if (completed < total) {
-        xpAlreadyAwarded = false;
+    if (userInitiated && completed === total) {
+        claimReward("/api/goals-reward");
     }
 }
 
-async function awardGoalXP() {
-    await fetch("/api/xp", { method: "POST" });
-
-    loadXP();
-    loadAchievements();
-
-    console.log("🏆 +XP awarded for completing all goals");
-}
-
-goalChecks.forEach(goal => {
-    goal.addEventListener("change", updateGoals);
+const savedGoals = loadDaily("goals", goalChecks.length);
+goalChecks.forEach((goal, i) => {
+    goal.checked = Boolean(savedGoals[i]);
+    goal.addEventListener("change", () => updateGoals(true));
 });
-
 updateGoals();
 
 // ==========================
@@ -795,119 +915,30 @@ nextMonth.addEventListener("click", () => {
 loadCalendar();
 
 // ==========================
-// HABIT REWARD
+// HABIT TRACKER (resets every day)
 // ==========================
+const habitChecks = document.querySelectorAll(".habit-check");
+const habitFill = document.getElementById("habit-fill");
+const habitText = document.getElementById("habit-text");
 
-async function giveHabitReward() {
+function updateHabits(userInitiated = false) {
+    const total = habitChecks.length;
+    const completed = Array.from(habitChecks).filter(h => h.checked).length;
 
-    const response = await fetch("/api/habit-reward", {
+    habitFill.style.width = (completed / total) * 100 + "%";
+    habitText.textContent = `${completed} / ${total} habits completed`;
+    saveDaily("habits", habitChecks);
 
-        method: "POST"
-
-    });
-
-    const data = await response.json();
-
-    if (data.message) {
-
-        alert(data.message);
-
+    if (userInitiated && completed === total) {
+        claimReward("/api/habit-reward");
     }
-
-    loadXP();
-
-    loadAchievements();
-
 }
 
-// ==========================
-// HABIT TRACKER
-// ==========================
-
-const habitChecks =
-document.querySelectorAll(".habit-check");
-
-const habitFill =
-document.getElementById("habit-fill");
-
-const habitText =
-document.getElementById("habit-text");
-
-function updateHabits(){
-
-    let completed = 0;
-
-    habitChecks.forEach((habit, index) => {
-
-        if(habit.checked){
-
-            completed++;
-
-        }
-
-        localStorage.setItem(
-            "habit" + index,
-            habit.checked
-        );
-
-    });
-
-    const percent =
-    (completed / habitChecks.length) * 100;
-
-    habitFill.style.width =
-    percent + "%";
-
-    habitText.textContent =
-    `${completed} / ${habitChecks.length} Habits Completed`;
-    // Give reward when all habits are completed
-
-if(completed === habitChecks.length){
-
-    giveHabitReward();
-
-}
-
-}
-async function giveHabitReward() {
-
-    const response = await fetch("/api/habit-reward", {
-
-        method: "POST"
-
-    });
-
-    const data = await response.json();
-
-    alert(data.message);
-
-    loadXP();
-
-    loadAchievements();
-
-}
-
-
-// Restore saved habits
-
-habitChecks.forEach((habit, index) => {
-
-    const saved =
-    localStorage.getItem("habit" + index);
-
-    if(saved === "true"){
-
-        habit.checked = true;
-
-    }
-
-    habit.addEventListener(
-        "change",
-        updateHabits
-    );
-
+const savedHabits = loadDaily("habits", habitChecks.length);
+habitChecks.forEach((habit, i) => {
+    habit.checked = Boolean(savedHabits[i]);
+    habit.addEventListener("change", () => updateHabits(true));
 });
-
 updateHabits();
 
 // ==========================
@@ -970,7 +1001,7 @@ function generatePassword() {
 
     if (characters === "") {
 
-        alert("Select at least one option.");
+        showToast("Select at least one character type.", "error");
 
         return;
 
@@ -995,7 +1026,7 @@ function copyPassword() {
 
     if (passwordOutput.value === "") {
 
-        alert("Generate a password first.");
+        showToast("Generate a password first.", "error");
 
         return;
 
@@ -1005,7 +1036,7 @@ function copyPassword() {
         passwordOutput.value
     );
 
-    alert("Password copied!");
+    showToast("Password copied", "success");
 }
 // ==========================
 // PASSWORD STRENGTH CHECKER
@@ -1028,6 +1059,7 @@ checkStrengthBtn.addEventListener(
 function checkPasswordStrength(){
 
     const password = strengthInput.value;
+    if (!password) { setStrength("", "Strength: not checked"); return; }
 
     let score = 0;
 
@@ -1058,22 +1090,19 @@ function checkPasswordStrength(){
 
     if(score <= 2){
 
-        strengthResult.textContent = "🔴 Strength: Weak";
-        strengthResult.style.color = "#ff4d4d";
+        setStrength("1", "Strength: weak");
 
     }
 
     else if(score <= 4){
 
-        strengthResult.textContent = "🟡 Strength: Medium";
-        strengthResult.style.color = "#ffd54f";
+        setStrength("2", "Strength: medium");
 
     }
 
     else{
 
-        strengthResult.textContent = "🟢 Strength: Strong";
-        strengthResult.style.color = "#32d74b";
+        setStrength("3", "Strength: strong");
 
     }
 
@@ -1103,7 +1132,7 @@ function updateCyberProgress(){
 
         }
 
-        localStorage.setItem(
+        localStore.setItem(
             "cyber" + index,
             check.checked
         );
@@ -1119,7 +1148,7 @@ function updateCyberProgress(){
     cyberProgressText.textContent =
     completed + " / " +
     cyberChecks.length +
-    " Completed";
+    " completed";
 
 }
 
@@ -1128,7 +1157,7 @@ function updateCyberProgress(){
 cyberChecks.forEach((check, index)=>{
 
     const saved =
-    localStorage.getItem("cyber" + index);
+    localStore.getItem("cyber" + index);
 
     if(saved === "true"){
 
@@ -1150,27 +1179,16 @@ updateCyberProgress();
 // ==========================
 
 const securityTips = [
-
-    "🔒 Never reuse the same password on multiple websites.",
-
-    "🛡 Enable Two-Factor Authentication (2FA) whenever possible.",
-
-    "📧 Never click suspicious email links or attachments.",
-
-    "🌐 Always check that a website uses HTTPS.",
-
-    "💻 Keep your operating system and software updated.",
-
-    "🔑 Use a password manager for strong passwords.",
-
-    "📱 Lock your devices with a PIN or biometric authentication.",
-
-    "☁ Back up important files regularly.",
-
-    "🚫 Never share your passwords with anyone.",
-
-    "🕵 Be careful when using public Wi-Fi networks."
-
+    "Never reuse the same password on multiple websites.",
+    "Enable two-factor authentication (2FA) wherever it’s offered.",
+    "Don’t click suspicious links or open unexpected attachments.",
+    "Check that a website uses HTTPS before you sign in.",
+    "Keep your operating system and software up to date.",
+    "Use a password manager so every password can be unique and strong.",
+    "Lock your devices with a PIN or biometrics.",
+    "Back up important files regularly, and test the backup.",
+    "Never share your passwords with anyone.",
+    "Be careful on public Wi-Fi. Use a VPN for anything sensitive."
 ];
 
 const securityTip =
@@ -1193,6 +1211,9 @@ function showSecurityTip(){
 
     securityTip.textContent =
     securityTips[randomIndex];
+    securityTip.classList.remove("swap");
+    void securityTip.offsetWidth;
+    securityTip.classList.add("swap");
 
 }
 
@@ -1216,6 +1237,7 @@ async function loadBadges(){
         const data =
         await response.json();
 
+        if(!data.achievements) return;
         badgesContainer.innerHTML = "";
 
         if(data.achievements.length === 0){
@@ -1224,7 +1246,7 @@ async function loadBadges(){
 
                 <div class="badge locked">
 
-                    🔒 No Badges Yet
+                    No badges yet
 
                 </div>
 
@@ -1273,76 +1295,169 @@ document.getElementById("claim-daily-reward");
 const rewardText =
 document.getElementById("daily-reward-text");
 
-claimRewardBtn.addEventListener(
-    "click",
-    claimDailyReward
-);
+function syncRewardUI(rewards) {
+    if (!rewards || !rewards.daily) return;
+    rewardText.innerHTML = "Already claimed today.<br>Come back tomorrow.";
+    claimRewardBtn.disabled = true;
+    claimRewardBtn.textContent = "Claimed";
+}
 
-async function claimDailyReward(){
+claimRewardBtn.addEventListener("click", claimDailyReward);
 
-    const response =
-    await fetch("/api/daily-reward",{
+async function claimDailyReward() {
+    claimRewardBtn.disabled = true;
+    const response = await fetch("/api/daily-reward", { method: "POST" });
+    const data = await response.json();
 
-        method:"POST"
-
-    });
-
-    const data =
-    await response.json();
-
-    if(data.message === "Reward already claimed."){
-
-        rewardText.innerHTML =
-        "✅ Reward already claimed.<br>Come back tomorrow.";
-
-        claimRewardBtn.disabled = true;
-
-        claimRewardBtn.textContent =
-        "Claimed";
-
+    if (data.already_claimed) {
+        syncRewardUI({ daily: true });
         return;
-
     }
 
-    rewardText.innerHTML =
-    "🎉 Daily Reward Claimed!<br><strong>+25 XP</strong>";
-
-    claimRewardBtn.disabled = true;
-
-    claimRewardBtn.textContent =
-    "Claimed";
-
-    // Refresh dashboard
-
+    rewardText.innerHTML = `Reward claimed.<br><strong>+${data.awarded} XP</strong>`;
+    claimRewardBtn.textContent = "Claimed";
     loadXP();
-
+    loadAchievements();
     loadBadges();
-
 }
+
 // ==========================
 // PROGRESS BAR ANIMATION
 // ==========================
 
 function animateProgressBar(bar, targetWidth){
-
-    let currentWidth = 0;
-
-    bar.style.width = "0%";
-
-    const animation = setInterval(() => {
-
-        if(currentWidth >= targetWidth){
-
-            clearInterval(animation);
-
-        }else{
-
-            currentWidth++;
-
-            bar.style.width = currentWidth + "%";
-
-        }
-
-    }, 10);
-
+    const target = Math.max(0, Math.min(100, targetWidth));
+    if (!bar.dataset.ready) {
+        bar.style.width = "0%";
+        void bar.offsetWidth;
+        bar.dataset.ready = "1";
+    }
+    requestAnimationFrame(() => { bar.style.width = target + "%"; });
 }
+
+// ==========================
+// UI ENHANCEMENTS (front end only)
+// ==========================
+
+// Strength meter
+function setStrength(level, label) {
+    const meter = document.getElementById("strength-meter");
+    strengthResult.textContent = label;
+    strengthResult.dataset.level = level || "0";
+    if (meter) meter.dataset.level = level || "0";
+}
+if (strengthInput) strengthInput.addEventListener("input", checkPasswordStrength);
+
+// Copy button feedback
+if (copyBtn) {
+    copyBtn.addEventListener("click", () => {
+        if (!passwordOutput.value) return;
+        copyBtn.dataset.state = "copied";
+        setTimeout(() => { delete copyBtn.dataset.state; }, 1600);
+    });
+}
+
+// Today label
+const todayLabel = document.getElementById("today-label");
+if (todayLabel) {
+    todayLabel.textContent = new Date().toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric"
+    });
+}
+
+// Add task with Enter
+if (todoInput) {
+    todoInput.addEventListener("keydown", e => { if (e.key === "Enter") addTask(); });
+}
+
+// Notes: autosave status
+const noteStatus = document.getElementById("saved-note");
+const saveNoteBtn = document.getElementById("save-note-btn");
+let noteTimer;
+function markNoteSaved(text) {
+    if (!noteStatus) return;
+    noteStatus.textContent = text;
+    noteStatus.dataset.state = "saved";
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+        noteStatus.textContent = "Saves automatically as you type.";
+        delete noteStatus.dataset.state;
+    }, 2200);
+}
+if (notesInput) notesInput.addEventListener("input", () => markNoteSaved("Saved"));
+if (saveNoteBtn) {
+    saveNoteBtn.addEventListener("click", () => {
+        localStore.setItem("nexusNotes", notesInput.value);
+        markNoteSaved("Saved");
+        showToast("Note saved", "success");
+    });
+}
+
+// Calendar: select a day
+if (calendarGrid) {
+    calendarGrid.addEventListener("click", e => {
+        const cell = e.target.closest(".calendar-day");
+        if (!cell) return;
+        calendarGrid.querySelectorAll(".selected").forEach(c => c.classList.remove("selected"));
+        cell.classList.add("selected");
+    });
+}
+
+// Widget search (Ctrl/⌘ + K)
+const searchInput = document.getElementById("global-search");
+const searchEmpty = document.getElementById("search-empty");
+const searchKbd = document.getElementById("search-kbd");
+if (searchKbd && /Mac|iPhone|iPad/.test(navigator.platform)) searchKbd.textContent = "⌘ K";
+if (searchInput) {
+    const cards = () => document.querySelectorAll(".widget-grid > .widget-card");
+    searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim().toLowerCase();
+        let visible = 0;
+        cards().forEach(card => {
+            const title = (card.querySelector("h3")?.textContent || "").toLowerCase();
+            const match = !q || title.includes(q);
+            card.hidden = !match;
+            if (match) visible++;
+        });
+        searchEmpty.hidden = visible > 0;
+        searchEmpty.textContent = `No widgets match “${searchInput.value.trim()}”.`;
+    });
+    document.addEventListener("keydown", e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+        }
+    });
+    searchInput.addEventListener("keydown", e => {
+        if (e.key === "Escape") {
+            searchInput.value = "";
+            searchInput.dispatchEvent(new Event("input"));
+            searchInput.blur();
+        }
+    });
+}
+
+// Sidebar: highlight the section in view
+(function () {
+    const links = document.querySelectorAll(".nav-link[data-target]");
+    if (!links.length) return;
+    const ids = ["tasks", "developer", "echo"];
+    let ticking = false;
+    function update() {
+        ticking = false;
+        const line = window.innerHeight * 0.35;
+        let current = "top";
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= line) current = id;
+        });
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = "echo";
+        links.forEach(l => l.classList.toggle("active", l.dataset.target === current));
+    }
+    window.addEventListener("scroll", () => {
+        if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+})();
