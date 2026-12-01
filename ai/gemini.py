@@ -25,19 +25,35 @@ def _get_client():
     return _client
 
 
-def ask_gemini(prompt):
-    """Send a prompt to Gemini and return the AI response."""
-    try:
-        response = _get_client().models.generate_content(
-            model=MODEL,
-            contents=prompt,
-        )
-        return (response.text or "").strip() or "I don't have an answer for that. Try rephrasing."
 
-    except RuntimeError as error:
-        log.error("ECHO is not configured: %s", error)
-        return "ECHO isn't set up yet. Add GEMINI_API_KEY to the .env file and restart the server."
+
+def ask_gemini(prompt):
+    """Send a prompt or structured conversation to Gemini."""
+
+    try:
+        client = _get_client()
+
+        if isinstance(prompt, dict):
+            response = client.models.generate_content(
+                model=MODEL,
+                contents=prompt["contents"],
+                config={
+                    "system_instruction": prompt["system_instruction"]
+                }
+            )
+        else:
+            response = client.models.generate_content(
+                model=MODEL,
+                contents=prompt
+            )
+
+        answer = (response.text or "").strip()
+
+        if not answer:
+            raise RuntimeError("Gemini returned an empty response.")
+
+        return answer
 
     except Exception:
         log.exception("Gemini request failed")
-        return "ECHO couldn't reach its AI service just now. Try again in a moment."
+        raise
