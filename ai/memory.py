@@ -14,7 +14,7 @@ MAX_HISTORY = 20
 
 
 def load_memory():
-    """Load saved conversations from the JSON file."""
+    """Load all saved ECHO memory."""
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -30,7 +30,7 @@ def load_memory():
 
 
 def save_memory(memory):
-    """Save conversations to the JSON file."""
+    """Save ECHO memory to the JSON file."""
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -38,21 +38,31 @@ def save_memory(memory):
         json.dump(memory, file, indent=4)
 
 
+def get_user_memory(memory, username):
+    """Create a user's memory structure if it doesn't exist."""
+
+    if username not in memory:
+        memory[username] = {}
+
+    memory[username].setdefault("history", [])
+    memory[username].setdefault("preferences", {})
+    memory[username].setdefault("learning_progress", {})
+
+    return memory[username]
+
+
 def add_message(username, role, message):
     """Add a message to a user's conversation history."""
 
     memory = load_memory()
+    user_memory = get_user_memory(memory, username)
 
-    if username not in memory:
-        memory[username] = []
-
-    memory[username].append({
+    user_memory["history"].append({
         "role": role,
         "message": message
     })
 
-    # Keep only the latest 20 messages.
-    memory[username] = memory[username][-MAX_HISTORY:]
+    user_memory["history"] = user_memory["history"][-MAX_HISTORY:]
 
     save_memory(memory)
 
@@ -61,14 +71,55 @@ def get_history(username):
     """Return a user's conversation history."""
 
     memory = load_memory()
+    user_memory = get_user_memory(memory, username)
 
-    return memory.get(username, [])
+    return user_memory["history"]
 
 
-def clear_history(username):
-    """Clear a user's conversation history."""
+def save_preference(username, key, value):
+    """Save a user's personal preference."""
 
     memory = load_memory()
-    memory[username] = []
+    user_memory = get_user_memory(memory, username)
+
+    user_memory["preferences"][key] = value
+
+    save_memory(memory)
+
+
+def get_preferences(username):
+    """Return a user's saved preferences."""
+
+    memory = load_memory()
+    user_memory = get_user_memory(memory, username)
+
+    return user_memory["preferences"]
+
+def save_learning_progress(username, topic, status):
+    """Save the learning status of a topic."""
+
+    memory = load_memory()
+    user_memory = get_user_memory(memory, username)
+
+    user_memory["learning_progress"][topic] = status
+
+    save_memory(memory)
+
+
+def get_learning_progress(username):
+    """Return a user's learning progress."""
+
+    memory = load_memory()
+    user_memory = get_user_memory(memory, username)
+
+    return user_memory["learning_progress"]
+
+def clear_history(username):
+    """Clear conversation history without deleting preferences."""
+
+    memory = load_memory()
+    user_memory = get_user_memory(memory, username)
+
+    user_memory["history"] = []
 
     save_memory(memory)

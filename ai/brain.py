@@ -1,6 +1,12 @@
 
 from ai.gemini import ask_gemini
-from ai.memory import add_message, get_history
+from ai.memory import (
+    add_message,
+    get_history,
+    get_preferences,
+    get_learning_progress,
+    save_preference
+)
 
 
 
@@ -70,6 +76,26 @@ IMPORTANT:
 """
 
 
+def detect_preference(username, user_message):
+    """
+    Detect and save simple user preferences.
+    """
+
+    message = user_message.lower()
+
+    if "explain things simply" in message:
+        save_preference(
+            username,
+            "explanation_style",
+            "Explain everything in simple beginner-friendly language"
+        )
+
+    elif "give detailed explanations" in message:
+        save_preference(
+            username,
+            "explanation_style",
+            "Provide detailed explanations with examples"
+        )
 
 def get_ai_response(username, user_message):
     """
@@ -81,9 +107,25 @@ def get_ai_response(username, user_message):
 
     # Save the user's message.
     add_message(username, "user", user_message)
+        # Detect and save user preferences.
+    detect_preference(username, user_message)
 
-    # Retrieve this user's conversation history.
+    # Retrieve this user's memory.
     history = get_history(username)
+    preferences = get_preferences(username)
+    learning_progress = get_learning_progress(username)
+
+    # Convert preferences into readable instructions.
+    preferences_text = "\n".join(
+        f"- {key}: {value}"
+        for key, value in preferences.items()
+    )
+
+    # Convert learning progress into readable instructions.
+    learning_text = "\n".join(
+        f"- {topic}: {status}"
+        for topic, status in learning_progress.items()
+    )
 
     # Convert saved messages into Gemini's structured format.
     conversation = []
@@ -96,15 +138,24 @@ def get_ai_response(username, user_message):
             "parts": [{"text": chat["message"]}]
         })
 
-    # Add ECHO's personality as system instructions.
+    # Add ECHO's personality and memory to system instructions.
     prompt = f"""
 {ECHO_PERSONALITY}
 
-Remember the previous messages when answering follow-up questions.
-Continue the conversation naturally.
+USER PREFERENCES:
+{preferences_text if preferences_text else "No saved preferences yet."}
+
+LEARNING PROGRESS:
+{learning_text if learning_text else "No learning progress recorded yet."}
+
+INSTRUCTIONS:
+- Use saved preferences when relevant.
+- Consider learning progress when explaining topics.
+- Do not assume progress that has not been recorded.
+- Remember previous messages when answering follow-up questions.
+- Continue the conversation naturally.
 """
 
-    
     # Generate ECHO's response using structured history.
     try:
         response = ask_gemini({
