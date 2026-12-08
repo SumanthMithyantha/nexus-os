@@ -494,26 +494,112 @@ async function loadGithub() {
 
 const sendBtn = document.getElementById("send-btn");
 const voiceBtn = document.getElementById("voice-btn");
-const echoInput = document.getElementById("echo-input");
+let echoInput = document.getElementById("echo-input");
 const chatMessages = document.getElementById("chat-messages");
 const clearChatBtn = document.getElementById("clear-chat-btn");
 
 let chatHistory = [];
 
+// Code needs multiple lines, and a single-line <input> flattens pasted code.
+// If #echo-input is an <input>, swap it for a <textarea> that grows as you type.
+// Set this to false to keep your original <input>.
+const ECHO_USE_TEXTAREA = true;
+
+function upgradeEchoInput() {
+
+    if (!ECHO_USE_TEXTAREA || !echoInput || echoInput.tagName !== "INPUT") return;
+
+    const old = echoInput;
+    const look = getComputedStyle(old);
+    const area = document.createElement("textarea");
+
+    area.id = old.id;
+    area.className = old.className;
+    area.placeholder = old.placeholder;
+    area.rows = 1;
+    area.autocomplete = "off";
+    area.setAttribute("aria-label", old.getAttribute("aria-label") || "Message ECHO");
+    area.style.cssText = old.style.cssText;
+    area.style.resize = "none";
+    area.style.overflowY = "auto";
+    area.style.fontFamily = look.fontFamily;
+    area.style.fontSize = look.fontSize;
+    area.style.lineHeight = look.lineHeight;
+    area.style.color = look.color;
+
+    old.replaceWith(area);
+    echoInput = area;
+
+}
+
+function echoAutoGrow() {
+
+    if (!echoInput || echoInput.tagName !== "TEXTAREA") return;
+
+    echoInput.style.height = "auto";
+    echoInput.style.height = Math.min(echoInput.scrollHeight, 160) + "px";
+
+}
+
+upgradeEchoInput();
+
+// Keep these in sync with server.py (MAX_CHAT_LENGTH) and ai/features.py (MAX_INPUT_CHARS).
+const ECHO_CHAT_MAX = 2000;
+const ECHO_TOOL_MAX = 8000;
+
+// Browser copy of the conversation. The server only keeps the last 20 messages,
+// so there is no reason to let this grow forever.
+const ECHO_LOCAL_HISTORY_MAX = 100;
+
+// Slash commands: "/explain <code>" runs a one-shot AI tool instead of normal chat.
+const ECHO_COMMANDS = {
+    "/explain": { mode: "explain_code", label: "Explain code" },
+    "/debug": { mode: "debug_code", label: "Debug code" },
+    "/refactor": { mode: "refactor_code", label: "Refactor code" },
+    "/generate": { mode: "generate_code", label: "Generate code" },
+    "/summarize": { mode: "summarize_notes", label: "Summarize notes" },
+    "/study": { mode: "study_help", label: "Study help" }
+};
+
+const ECHO_HELP_TEXT =
+    "ECHO tools. Start a message with a command:\n" +
+    "- `/explain` your code: explain what it does\n" +
+    "- `/debug` your code and error: find the bug\n" +
+    "- `/refactor` your code: clean it up\n" +
+    "- `/generate` what you want: write code\n" +
+    "- `/summarize` your notes: short summary\n" +
+    "- `/study` a topic: learn it step by step";
 
 
 // --------------------------
-// Load Chat History
+// Save / Load Chat History
 // --------------------------
+
+function saveChatHistory() {
+    if (chatHistory.length > ECHO_LOCAL_HISTORY_MAX) {
+        chatHistory = chatHistory.slice(-ECHO_LOCAL_HISTORY_MAX);
+    }
+
+    try {
+        localStore.setItem("echoHistory", JSON.stringify(chatHistory));
+    } catch (error) {
+        console.error("Could not save chat history:", error);
+    }
+}
 
 window.addEventListener("load", loadChatHistory);
 
 function loadChatHistory() {
 
-    const savedHistory =
-        JSON.parse(localStore.getItem("echoHistory"));
+    let savedHistory = null;
 
-    if (!savedHistory) return;
+    try {
+        savedHistory = JSON.parse(localStore.getItem("echoHistory"));
+    } catch (error) {
+        savedHistory = null;
+    }
+
+    if (!Array.isArray(savedHistory)) return;
 
     chatHistory = savedHistory;
 
@@ -547,7 +633,7 @@ async function clearChatHistory() {
         chatHistory = [];
 
         // Remove saved browser history.
-        localStore.setItem("echoHistory", JSON.stringify(chatHistory));
+        saveChatHistory();
 
         // Remove messages from the chat window.
         chatMessages.innerHTML = "";
@@ -566,7 +652,7 @@ async function clearChatHistory() {
 
     }
 
-} 
+}
 
 if (clearChatBtn) {
     clearChatBtn.addEventListener("click", () => {
@@ -581,6 +667,147 @@ if (clearChatBtn) {
 
     });
 }
+
+// --------------------------
+// Rich message rendering
+// (builds DOM nodes with textContent only, never innerHTML, so AI output
+//  can't inject markup into the page)
+// --------------------------
+
+function installEchoStyles() {
+    if (document.getElementById("echo-rich-styles")) return;
+
+    const style = document.createElement("style");
+    style.id = "echo-rich-styles";
+    style.textContent = `
+        .echo-message .echo-line { margin: 2px 0; }
+        .echo-message .echo-inline {
+            background: rgba(127,127,127,.2); padding: 1px 5px; border-radius: 5px;
+            font-family: ui-monospace, Consolas, monospace; font-size: .9em;
+        }
+        .echo-message .echo-code {
+            margin: 6px 0; border-radius: 8px; overflow: hidden;
+            background: rgba(0,0,0,.28); border: 1px solid rgba(127,127,127,.35);
+        }
+        .echo-message .echo-code-head {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 3px 8px; font-size: 12px; background: rgba(127,127,127,.18);
+        }
+        .echo-message .echo-copy {
+            background: none; color: inherit; cursor: pointer; font-size: 12px;
+            border: 1px solid rgba(127,127,127,.5); border-radius: 6px; padding: 1px 8px;
+        }
+        .echo-message .echo-code pre {
+            margin: 0; padding: 8px; overflow-x: auto; white-space: pre;
+            font: 12.5px/1.4 ui-monospace, Consolas, monospace;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+installEchoStyles();
+
+function echoMakeEl(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+async function echoCopyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch (error) {
+        const area = echoMakeEl("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        let done = false;
+        try { done = document.execCommand("copy"); } catch (e) {}
+        area.remove();
+        return done;
+    }
+}
+
+function echoRenderInline(text, parent) {
+    text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).forEach(part => {
+        if (!part) return;
+        if (part.length > 2 && part[0] === "`" && part[part.length - 1] === "`") {
+            parent.appendChild(echoMakeEl("code", "echo-inline", part.slice(1, -1)));
+        } else if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) {
+            parent.appendChild(echoMakeEl("strong", "", part.slice(2, -2)));
+        } else {
+            parent.appendChild(document.createTextNode(part));
+        }
+    });
+}
+
+function echoRenderText(text, parent) {
+    text.split("\n").forEach(line => {
+        if (!line.trim()) return;
+
+        const row = echoMakeEl("div", "echo-line");
+        const heading = line.match(/^#{1,4}\s+(.*)$/);
+        const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+        const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+
+        if (heading) {
+            const strong = echoMakeEl("strong");
+            echoRenderInline(heading[1], strong);
+            row.appendChild(strong);
+        } else if (bullet) {
+            row.appendChild(document.createTextNode("\u2022 "));
+            echoRenderInline(bullet[1], row);
+        } else if (numbered) {
+            row.appendChild(document.createTextNode(numbered[1] + ". "));
+            echoRenderInline(numbered[2], row);
+        } else {
+            echoRenderInline(line, row);
+        }
+
+        parent.appendChild(row);
+    });
+}
+
+function echoRenderCode(lang, code, parent) {
+    const wrap = echoMakeEl("div", "echo-code");
+    const head = echoMakeEl("div", "echo-code-head");
+    head.appendChild(echoMakeEl("span", "", lang || "code"));
+
+    const btn = echoMakeEl("button", "echo-copy", "Copy");
+    btn.type = "button";
+    btn.addEventListener("click", async () => {
+        const ok = await echoCopyText(code);
+        btn.textContent = ok ? "Copied!" : "Copy failed";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+    });
+    head.appendChild(btn);
+
+    const pre = echoMakeEl("pre");
+    pre.appendChild(echoMakeEl("code", "", code));
+
+    wrap.appendChild(head);
+    wrap.appendChild(pre);
+    parent.appendChild(wrap);
+}
+
+function echoRenderRich(text, parent) {
+    const fence = /```([\w+#-]*)[ \t]*\n?([\s\S]*?)```/g;
+    let last = 0;
+    let match;
+
+    while ((match = fence.exec(text)) !== null) {
+        echoRenderText(text.slice(last, match.index), parent);
+        echoRenderCode(match[1], match[2].replace(/\n$/, ""), parent);
+        last = match.index + match[0].length;
+    }
+
+    echoRenderText(text.slice(last), parent);
+}
+
 // --------------------------
 // Display Message
 // --------------------------
@@ -589,12 +816,13 @@ function addMessage(message, sender) {
 
     const div = document.createElement("div");
 
-    div.textContent = message;
-
-    div.className =
-        sender === "user"
-            ? "user-message"
-            : "echo-message";
+    if (sender === "user") {
+        div.textContent = message;
+        div.className = "user-message";
+    } else {
+        div.className = "echo-message";
+        echoRenderRich(String(message), div);
+    }
 
     chatMessages.appendChild(div);
 
@@ -604,35 +832,140 @@ function addMessage(message, sender) {
 }
 
 // --------------------------
+// Server request helper
+// --------------------------
+
+// Returns { ok, text }. Never throws. A 401 is handled globally by the
+// fetch wrapper at the top of this file (it sends people to /login).
+async function echoRequest(url, body) {
+
+    try {
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+        });
+
+        let data = {};
+
+        try {
+            data = await response.json();
+        } catch (error) {
+            // Not JSON (for example a server error page).
+        }
+
+        if (response.ok && data.response) {
+            return { ok: true, text: data.response };
+        }
+
+        return {
+            ok: false,
+            text: data.error || data.response ||
+                (response.ok
+                    ? "ECHO didn’t send a reply. Try again."
+                    : `Something went wrong (${response.status}). Try again.`)
+        };
+
+    } catch (error) {
+
+        console.error(error);
+
+        return {
+            ok: false,
+            text: "I couldn’t reach the server. Check your connection and try again."
+        };
+
+    }
+
+}
+
+// --------------------------
+// Slash commands
+// --------------------------
+
+// Returns null for normal chat, otherwise { help: true } or { mode, text }.
+function parseEchoCommand(message) {
+
+    if (!message.startsWith("/")) return null;
+
+    const firstSpace = message.search(/\s/);
+    const name = (firstSpace === -1 ? message : message.slice(0, firstSpace)).toLowerCase();
+    const rest = firstSpace === -1 ? "" : message.slice(firstSpace).trim();
+
+    if (name === "/help") return { help: true };
+
+    const command = ECHO_COMMANDS[name];
+
+    // Unknown "/something" is sent as normal chat (for example a file path).
+    if (!command) return null;
+
+    if (!rest) return { help: true, missing: command.label };
+
+    return { mode: command.mode, text: rest, label: command.label };
+
+}
+
+// --------------------------
 // Send Message
 // --------------------------
 
-async function sendMessage() {
+let echoBusy = false;
 
-    const message = echoInput.value.trim();
+// sendMessage() reads the chat box. A button can instead pass the text to send
+// and a short label to show in the chat (so a whole note isn't pasted into the chat window).
+async function sendMessage(forcedText, shownLabel) {
+
+    if (echoBusy) return;
+
+    const fromButton = typeof forcedText === "string";
+
+    const message = (fromButton ? forcedText : echoInput.value).trim();
 
     if (!message) return;
 
+    const shown = (fromButton && typeof shownLabel === "string") ? shownLabel : message;
+
+    const command = parseEchoCommand(message);
+
+    // "/help", or a command with nothing after it: show usage, don't call the server.
+    if (command && command.help) {
+        if (!fromButton) {
+            echoInput.value = "";
+            echoAutoGrow();
+        }
+        addMessage(shown, "user");
+        addMessage(
+            command.missing
+                ? `Add something after the command, for example: ${message} ...\n\n${ECHO_HELP_TEXT}`
+                : ECHO_HELP_TEXT,
+            "echo"
+        );
+        return;
+    }
+
+    // Check length here so an over-long message isn't sent (or saved) at all.
+    const payload = command ? command.text : message;
+    const limit = command ? ECHO_TOOL_MAX : ECHO_CHAT_MAX;
+
+    if (payload.length > limit) {
+        showToast(
+            `Too long: ${payload.length} / ${limit} characters. Please shorten it.`,
+            "error"
+        );
+        return;
+    }
+
+    echoBusy = true;
+    if (sendBtn) sendBtn.disabled = true;
+
     // Show user message
-    addMessage(message, "user");
+    addMessage(shown, "user");
 
-    chatHistory.push({
-
-        sender: "user",
-
-        message: message
-
-    });
-
-    localStore.setItem(
-
-        "echoHistory",
-
-        JSON.stringify(chatHistory)
-
-    );
-
-    echoInput.value = "";
+    if (!fromButton) {
+        echoInput.value = "";
+        echoAutoGrow();
+    }
 
     // Typing animation
 
@@ -648,66 +981,32 @@ async function sendMessage() {
     chatMessages.scrollTop =
         chatMessages.scrollHeight;
 
-    try {
+    const started = Date.now();
 
-        const response =
-            await fetch("/api/chat", {
+    const result = command
+        ? await echoRequest("/api/ai/" + command.mode, { text: command.text })
+        : await echoRequest("/api/chat", { message: message });
 
-                method: "POST",
-
-                headers: {
-
-                    "Content-Type": "application/json"
-
-                },
-
-                body: JSON.stringify({
-
-                    message: message
-
-                })
-
-            });
-
-        const data =
-            await response.json();
-
-        await new Promise(resolve =>
-            setTimeout(resolve, 800)
-        );
-
-        typing.remove();
-
-        const reply = data.response || data.error || "ECHO didn’t send a reply. Try again.";
-        addMessage(reply, "echo");
-
-chatHistory.push({
-    sender: "echo",
-    message: reply
-});
-
-        localStore.setItem(
-
-            "echoHistory",
-
-            JSON.stringify(chatHistory)
-
-        );
-
+    // Keep the typing animation visible for at least 0.8s so replies don't pop in abruptly.
+    const wait = 800 - (Date.now() - started);
+    if (wait > 0) {
+        await new Promise(resolve => setTimeout(resolve, wait));
     }
 
-    catch (error) {
+    typing.remove();
 
-        typing.remove();
+    addMessage(result.text, "echo");
 
-        addMessage(
-            "I couldn’t reach the server. Check your connection and try again.",
-            "echo"
-        );
-
-        console.error(error);
-
+    // Only successful exchanges are saved, so errors don't pile up in the history.
+    if (result.ok) {
+        chatHistory.push({ sender: "user", message: shown });
+        chatHistory.push({ sender: "echo", message: result.text });
+        saveChatHistory();
     }
+
+    echoBusy = false;
+    if (sendBtn) sendBtn.disabled = false;
+    echoInput.focus();
 
 }
 
@@ -726,11 +1025,17 @@ if (sendBtn) {
 
 if (echoInput) {
 
+    echoInput.addEventListener("input", echoAutoGrow);
+
     echoInput.addEventListener(
-        "keypress",
+        "keydown",
         function (e) {
 
-            if (e.key === "Enter") {
+            // Enter sends. Shift+Enter adds a new line (if the box is a textarea).
+            // isComposing avoids sending while an input method is still picking characters.
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+
+                e.preventDefault();
 
                 sendMessage();
 
@@ -740,6 +1045,69 @@ if (echoInput) {
     );
 
 }
+// --------------------------
+// Tools toolbar (one-click buttons for the AI tools)
+// --------------------------
+
+function installEchoToolbar() {
+
+    if (!chatMessages || !echoInput || document.getElementById("echo-toolbar")) return;
+
+    const style = document.createElement("style");
+    style.textContent = `
+        .echo-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+        .echo-chip {
+            background: none; color: inherit; cursor: pointer; font: inherit; font-size: 12.5px;
+            border: 1px solid rgba(127,127,127,.5); border-radius: 999px; padding: 3px 11px;
+        }
+        .echo-chip:hover { background: rgba(127,127,127,.18); }
+    `;
+    document.head.appendChild(style);
+
+    const bar = echoMakeEl("div", "echo-toolbar");
+    bar.id = "echo-toolbar";
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "ECHO tools");
+
+    Object.keys(ECHO_COMMANDS).forEach(name => {
+
+        const chip = echoMakeEl("button", "echo-chip", ECHO_COMMANDS[name].label);
+        chip.type = "button";
+        chip.title = name + " ...";
+
+        chip.addEventListener("click", () => {
+
+            // Summarize runs straight on the Notes widget when it has text.
+            if (name === "/summarize" && typeof notesInput !== "undefined" &&
+                notesInput && notesInput.value.trim()) {
+
+                const notes = notesInput.value.trim();
+
+                sendMessage(
+                    name + " " + notes,
+                    "Summarize my notes (" + notes.length + " characters)"
+                );
+
+                return;
+            }
+
+            // Everything else: type the command for the user, they paste their code after it.
+            echoInput.value = name + " ";
+            echoAutoGrow();
+            echoInput.focus();
+
+        });
+
+        bar.appendChild(chip);
+
+    });
+
+    chatMessages.insertAdjacentElement("afterend", bar);
+
+}
+
+installEchoToolbar();
+
 // ==========================
 // DAILY GOALS (reset every day)
 // ==========================

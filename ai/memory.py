@@ -1,6 +1,14 @@
+"""
+ECHO's memory: conversation history, preferences and learning progress.
+
+Stored in data/echo_memory.json. Writes are atomic and protected by a lock,
+so two quick requests can't overwrite each other or leave a half-written file.
+"""
 
 import json
 import os
+import tempfile
+import threading
 
 # Find the main NEXUS OS project folder.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -11,6 +19,9 @@ MEMORY_FILE = os.path.join(DATA_DIR, "echo_memory.json")
 
 # Maximum number of messages to remember per user.
 MAX_HISTORY = 20
+
+# One lock for every read-modify-write of the memory file.
+_lock = threading.RLock()
 
 
 def load_memory():
@@ -25,17 +36,34 @@ def load_memory():
         with open(MEMORY_FILE, "r", encoding="utf-8") as file:
             return json.load(file)
 
-    except (json.JSONDecodeError, OSError):
+    except json.JSONDecodeError:
+        # Keep the broken file as a backup instead of silently wiping it
+        # the next time we save.
+        backup = MEMORY_FILE + ".corrupt"
+        try:
+            os.replace(MEMORY_FILE, backup)
+        except OSError:
+            pass
+        return {}
+
+    except OSError:
         return {}
 
 
 def save_memory(memory):
-    """Save ECHO memory to the JSON file."""
+    """Save ECHO memory atomically (write to a temp file, then swap it in)."""
 
     os.makedirs(DATA_DIR, exist_ok=True)
 
-    with open(MEMORY_FILE, "w", encoding="utf-8") as file:
-        json.dump(memory, file, indent=4)
+    fd, tmp_path = tempfile.mkstemp(dir=DATA_DIR, prefix=".echo_memory.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(memory, file, indent=4, ensure_ascii=False)
+        os.replace(tmp_path, MEMORY_FILE)
+    except BaseException:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
 
 
 def get_user_memory(memory, username):
@@ -54,72 +82,75 @@ def get_user_memory(memory, username):
 def add_message(username, role, message):
     """Add a message to a user's conversation history."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
 
-    user_memory["history"].append({
-        "role": role,
-        "message": message
-    })
+        user_memory["history"].append({
+            "role": role,
+            "message": message
+        })
 
-    user_memory["history"] = user_memory["history"][-MAX_HISTORY:]
+        user_memory["history"] = user_memory["history"][-MAX_HISTORY:]
 
-    save_memory(memory)
+        save_memory(memory)
 
 
 def get_history(username):
     """Return a user's conversation history."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
-
-    return user_memory["history"]
+    with _lock:
+        memory = load_memory()
+        return get_user_memory(memory, username)["history"]
 
 
 def save_preference(username, key, value):
     """Save a user's personal preference."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
 
-    user_memory["preferences"][key] = value
+        user_memory["preferences"][key] = value
 
-    save_memory(memory)
+        save_memory(memory)
 
 
 def get_preferences(username):
     """Return a user's saved preferences."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        return get_user_memory(memory, username)["preferences"]
 
-    return user_memory["preferences"]
 
 def save_learning_progress(username, topic, status):
     """Save the learning status of a topic."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
 
-    user_memory["learning_progress"][topic] = status
+        user_memory["learning_progress"][topic] = status
 
-    save_memory(memory)
+        save_memory(memory)
 
 
 def get_learning_progress(username):
     """Return a user's learning progress."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        return get_user_memory(memory, username)["learning_progress"]
 
-    return user_memory["learning_progress"]
 
 def clear_history(username):
     """Clear conversation history without deleting preferences."""
 
-    memory = load_memory()
-    user_memory = get_user_memory(memory, username)
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
 
-    user_memory["history"] = []
+        user_memory["history"] = []
 
-    save_memory(memory)
+        save_memory(memory)

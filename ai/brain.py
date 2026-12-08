@@ -1,4 +1,3 @@
-
 from ai.gemini import ask_gemini
 from ai.memory import (
     add_message,
@@ -7,7 +6,6 @@ from ai.memory import (
     get_learning_progress,
     save_preference
 )
-
 
 
 ECHO_PERSONALITY = """
@@ -97,6 +95,7 @@ def detect_preference(username, user_message):
             "Provide detailed explanations with examples"
         )
 
+
 def get_ai_response(username, user_message):
     """
     Process a user's message using ECHO's personality and memory.
@@ -107,7 +106,8 @@ def get_ai_response(username, user_message):
 
     # Save the user's message.
     add_message(username, "user", user_message)
-        # Detect and save user preferences.
+
+    # Detect and save user preferences.
     detect_preference(username, user_message)
 
     # Retrieve this user's memory.
@@ -137,6 +137,11 @@ def get_ai_response(username, user_message):
             "role": role,
             "parts": [{"text": chat["message"]}]
         })
+
+    # Gemini expects the conversation to start with a user message.
+    # Trimming old history (or a failed request) can leave a model message first.
+    while conversation and conversation[0]["role"] == "model":
+        conversation.pop(0)
 
     # Add ECHO's personality and memory to system instructions.
     prompt = f"""

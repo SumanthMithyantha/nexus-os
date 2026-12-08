@@ -20,11 +20,16 @@ from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ai.brain import get_ai_response
-from ai.memory import clear_history
-
 BASE_DIR = Path(__file__).resolve().parent
+
+# Load .env FIRST. The ai.* modules read GEMINI_MODEL when they are imported,
+# so the environment must be ready before the imports below.
 load_dotenv(BASE_DIR / ".env")
+
+from ai.brain import get_ai_response  # noqa: E402
+from ai.features import MAX_INPUT_CHARS, run_feature  # noqa: E402
+from ai.memory import clear_history  # noqa: E402
+from ai.prompts import PROMPTS  # noqa: E402
 
 
 # =========================
@@ -56,6 +61,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(days=14),
+    MAX_CONTENT_LENGTH=100 * 1024,  # reject oversized requests (100 KB)
 )
 
 XP_PER_LEVEL = 100
@@ -69,6 +75,10 @@ MIN_PASSWORD = 6
 MAX_PASSWORD = 128
 MAX_TASK_LENGTH = 200
 MAX_CHAT_LENGTH = 2000
+MAX_TOPIC_LENGTH = 100
+
+# Control characters except tab, newline and carriage return (code needs those).
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 ACHIEVEMENTS = [
     ("🏆 Reached Level 2", lambda u: u["level"] >= 2),
@@ -200,6 +210,37 @@ def api_login_required(view):
 
 
 # =========================
+# INPUT VALIDATION (ECHO)
+# =========================
+
+def json_body():
+    """The request's JSON as a dict. Anything else (list, string, bad JSON) becomes {}."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def clean_text(value, max_length, label="Message"):
+    """
+    Validate user text. Returns (text, None) on success or (None, error_message).
+
+    - must be a string (numbers, lists and objects are rejected, not converted)
+    - control characters are removed
+    - must not be empty, and must not exceed max_length (rejected, not cut off)
+    """
+    if not isinstance(value, str):
+        return None, f"{label} must be text."
+
+    text = CONTROL_CHARS_RE.sub("", value).strip()
+
+    if not text:
+        return None, f"{label} cannot be empty."
+    if len(text) > max_length:
+        return None, f"{label} is too long (max {max_length} characters)."
+
+    return text, None
+
+
+# =========================
 # ERROR HANDLERS
 # =========================
 
@@ -218,6 +259,13 @@ def handle_data_error(error):
 def handle_not_found(error):
     if request.path.startswith("/api/"):
         return jsonify({"error": "Not found"}), 404
+    return error
+
+
+@app.errorhandler(413)
+def handle_too_large(error):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Request is too large."}), 413
     return error
 
 
@@ -318,15 +366,18 @@ def logout():
 @app.route("/api/chat", methods=["POST"])
 @api_login_required
 def ai_chat():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
 
-    message = str(data.get("message", "")).strip()[:MAX_CHAT_LENGTH]
+    message, error = clean_text(data.get("message"), MAX_CHAT_LENGTH, "Message")
+    if error:
+        # "response" is included too, so a frontend that only reads
+        # data.response still shows the problem to the user.
+        return jsonify({"error": error, "response": error}), 400
 
-    username = session["user"]
-
-    response = get_ai_response(username, message)
+    response = get_ai_response(session["user"], message)
 
     return jsonify({"response": response})
+
 
 @app.route("/api/chat/clear", methods=["POST"])
 @api_login_required
@@ -338,6 +389,45 @@ def clear_ai_chat():
     return jsonify({
         "message": "ECHO conversation cleared successfully."
     })
+
+
+@app.route("/api/ai/<mode>", methods=["POST"])
+@api_login_required
+def ai_feature(mode):
+    """
+    One-shot AI tools. Valid modes: explain_code, debug_code, refactor_code,
+    generate_code, summarize_notes, study_help.
+    Body: {"text": "...", "topic": "optional, study_help only"}
+    """
+    if mode not in PROMPTS:
+        return jsonify({"error": "Unknown mode"}), 404
+
+    data = json_body()
+
+    text, error = clean_text(data.get("text"), MAX_INPUT_CHARS, "Text")
+    if error:
+        return jsonify({"error": error}), 400
+
+    # Topic is optional (only used by study_help to record learning progress).
+    topic = data.get("topic")
+    if topic in (None, ""):
+        topic = None
+    else:
+        topic, error = clean_text(topic, MAX_TOPIC_LENGTH, "Topic")
+        if error:
+            return jsonify({"error": error}), 400
+
+    outcome = run_feature(
+        mode,
+        text,
+        username=session["user"],
+        topic=topic,
+    )
+
+    if not outcome["ok"]:
+        return jsonify({"error": outcome["error"]}), 400
+
+    return jsonify({"response": outcome["result"]})
 
 
 # =========================
