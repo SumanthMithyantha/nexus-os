@@ -698,7 +698,8 @@ async function clearChatHistory() {
         console.error("Clear chat error:", error);
 
         showToast("Unable to clear chat history.", "error");
-        } finally {
+
+    } finally {
 
         echoClearing = false;
         if (clearChatBtn) clearChatBtn.disabled = false;
@@ -1101,9 +1102,8 @@ async function sendMessage(forcedText, shownLabel) {
 
         addMessage(result.text, "echo");
 
-        // Only successful exchanges are saved, so errors don't pile up in the history.
+        // Only successful exchanges are saved.
         if (result.ok) {
-
             if (command && command.topic) {
                 showToast("Learning progress saved: " + command.topic, "success");
             }
@@ -1113,15 +1113,22 @@ async function sendMessage(forcedText, shownLabel) {
             saveChatHistory();
         }
 
+    } catch (error) {
+
+        console.error("ECHO message error:", error);
+
+        showToast(
+            "Something went wrong while sending your message. Please try again.",
+            "error"
+        );
+
     } finally {
 
-        // Runs even if something above throws, so the chat never gets stuck
-        // showing the typing animation or with Send disabled.
         if (typing) typing.remove();
 
         echoBusy = false;
         if (sendBtn) sendBtn.disabled = false;
-        echoInput.focus();
+        if (echoInput) echoInput.focus();
 
     }
 
