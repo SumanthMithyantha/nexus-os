@@ -546,6 +546,7 @@ upgradeEchoInput();
 // Keep these in sync with server.py (MAX_CHAT_LENGTH) and ai/features.py (MAX_INPUT_CHARS).
 const ECHO_CHAT_MAX = 2000;
 const ECHO_TOOL_MAX = 8000;
+const ECHO_TOPIC_MAX = 100;   // matches MAX_TOPIC_LENGTH in server.py
 
 // Browser copy of the conversation. The server only keeps the last 20 messages,
 // so there is no reason to let this grow forever.
@@ -568,7 +569,7 @@ const ECHO_HELP_TEXT =
     "- `/refactor` your code: clean it up\n" +
     "- `/generate` what you want: write code\n" +
     "- `/summarize` your notes: short summary\n" +
-    "- `/study` a topic: learn it step by step";
+    "- `/study` a topic: learn it step by step. Use `/study topic | question` to name the topic ECHO saves to your learning progress";
 
 
 // --------------------------
@@ -589,19 +590,51 @@ function saveChatHistory() {
 
 window.addEventListener("load", loadChatHistory);
 
-function loadChatHistory() {
+// The server's memory is the source of truth. The copy in localStorage is only a
+// cache, used to show the conversation if the server can't be reached.
+async function loadChatHistory() {
 
-    let savedHistory = null;
+    let history = null;
 
     try {
-        savedHistory = JSON.parse(localStore.getItem("echoHistory"));
+
+        const response = await fetch("/api/chat/history", { cache: "no-store" });
+
+        if (response.ok) {
+
+            const data = await response.json();
+
+            if (Array.isArray(data.history)) {
+                history = data.history;
+            }
+
+        }
+
     } catch (error) {
-        savedHistory = null;
+
+        console.error("Could not load chat history from the server:", error);
+
     }
 
-    if (!Array.isArray(savedHistory)) return;
+    if (history === null) {
 
-    chatHistory = savedHistory;
+        try {
+            history = JSON.parse(localStore.getItem("echoHistory"));
+        } catch (error) {
+            history = null;
+        }
+
+    }
+
+    if (!Array.isArray(history)) return;
+
+    chatHistory = history
+        .filter(chat => chat && typeof chat.message === "string" &&
+                        (chat.sender === "user" || chat.sender === "echo"))
+        .slice(-ECHO_LOCAL_HISTORY_MAX);
+
+    // Refresh the cache so it matches what the server has.
+    saveChatHistory();
 
     chatMessages.innerHTML = "";
 
@@ -617,7 +650,20 @@ function loadChatHistory() {
 // Clear Chat History
 // --------------------------
 
+let echoClearing = false;
+
 async function clearChatHistory() {
+
+    // Don't clear while a reply is on its way: it would reappear after the clear.
+    if (echoBusy) {
+        showToast("ECHO is still replying. Try again in a moment.", "error");
+        return;
+    }
+
+    if (echoClearing) return;
+
+    echoClearing = true;
+    if (clearChatBtn) clearChatBtn.disabled = true;
 
     try {
 
@@ -629,7 +675,7 @@ async function clearChatHistory() {
             throw new Error("Could not clear conversation.");
         }
 
-        // Clear frontend chat history.
+        // The server confirmed, so clear the browser copy too.
         chatHistory = [];
 
         // Remove saved browser history.
@@ -644,11 +690,18 @@ async function clearChatHistory() {
             "echo"
         );
 
+        showToast("Conversation cleared. Your preferences and learning progress are kept.", "success");
+
     } catch (error) {
 
+        // Nothing was cleared on the server, so keep the chat window as it is.
         console.error("Clear chat error:", error);
 
         showToast("Unable to clear chat history.", "error");
+        } finally {
+
+        echoClearing = false;
+        if (clearChatBtn) clearChatBtn.disabled = false;
 
     }
 
@@ -884,6 +937,31 @@ async function echoRequest(url, body) {
 // Slash commands
 // --------------------------
 
+// The topic ECHO saves to learning progress for /study.
+// "/study loops | how do for loops work?"  -> topic "loops"
+// "/study Python decorators"                -> topic "Python decorators" (first line)
+function deriveStudyTopic(text) {
+
+    const bar = text.indexOf("|");
+
+    let topic = bar > 0 ? text.slice(0, bar) : text.split("\n")[0];
+
+    topic = topic.replace(/\s+/g, " ").trim().replace(/[?.!:;,\s]+$/, "");
+
+    if (topic.length > ECHO_TOPIC_MAX) {
+        topic = topic.slice(0, ECHO_TOPIC_MAX);
+
+        // Cut at a word boundary when there is one.
+        const lastSpace = topic.lastIndexOf(" ");
+        if (lastSpace > 40) topic = topic.slice(0, lastSpace);
+
+        topic = topic.trim();
+    }
+
+    return topic;
+
+}
+
 // Returns null for normal chat, otherwise { help: true } or { mode, text }.
 function parseEchoCommand(message) {
 
@@ -902,7 +980,12 @@ function parseEchoCommand(message) {
 
     if (!rest) return { help: true, missing: command.label };
 
-    return { mode: command.mode, text: rest, label: command.label };
+    return {
+        mode: command.mode,
+        text: rest,
+        label: command.label,
+        topic: command.mode === "study_help" ? deriveStudyTopic(rest) : ""
+    };
 
 }
 
@@ -959,54 +1042,88 @@ async function sendMessage(forcedText, shownLabel) {
     echoBusy = true;
     if (sendBtn) sendBtn.disabled = true;
 
-    // Show user message
-    addMessage(shown, "user");
+    let typing = null;
 
-    if (!fromButton) {
-        echoInput.value = "";
-        echoAutoGrow();
+    try {
+
+        // Show user message
+        addMessage(shown, "user");
+
+        if (!fromButton) {
+            echoInput.value = "";
+            echoAutoGrow();
+        }
+
+        // Typing animation
+
+        typing =
+            document.createElement("div");
+
+        typing.className = "echo-message typing";
+        typing.setAttribute("aria-label", "ECHO is typing");
+        typing.innerHTML = "<span></span><span></span><span></span>";
+
+        chatMessages.appendChild(typing);
+
+        chatMessages.scrollTop =
+            chatMessages.scrollHeight;
+
+        const started = Date.now();
+
+        let result;
+
+        if (command) {
+
+            const body = { text: command.text };
+
+            // Study help saves this topic to the user's learning progress.
+            if (command.topic) body.topic = command.topic;
+
+            // A button can ask for a short label (not the whole note) in the saved history.
+            if (shown !== message) body.label = shown;
+
+            result = await echoRequest("/api/ai/" + command.mode, body);
+
+        } else {
+
+            result = await echoRequest("/api/chat", { message: message });
+
+        }
+
+        // Keep the typing animation visible for at least 0.8s so replies don't pop in abruptly.
+        const wait = 800 - (Date.now() - started);
+        if (wait > 0) {
+            await new Promise(resolve => setTimeout(resolve, wait));
+        }
+
+        typing.remove();
+        typing = null;
+
+        addMessage(result.text, "echo");
+
+        // Only successful exchanges are saved, so errors don't pile up in the history.
+        if (result.ok) {
+
+            if (command && command.topic) {
+                showToast("Learning progress saved: " + command.topic, "success");
+            }
+
+            chatHistory.push({ sender: "user", message: shown });
+            chatHistory.push({ sender: "echo", message: result.text });
+            saveChatHistory();
+        }
+
+    } finally {
+
+        // Runs even if something above throws, so the chat never gets stuck
+        // showing the typing animation or with Send disabled.
+        if (typing) typing.remove();
+
+        echoBusy = false;
+        if (sendBtn) sendBtn.disabled = false;
+        echoInput.focus();
+
     }
-
-    // Typing animation
-
-    const typing =
-        document.createElement("div");
-
-    typing.className = "echo-message typing";
-    typing.setAttribute("aria-label", "ECHO is typing");
-    typing.innerHTML = "<span></span><span></span><span></span>";
-
-    chatMessages.appendChild(typing);
-
-    chatMessages.scrollTop =
-        chatMessages.scrollHeight;
-
-    const started = Date.now();
-
-    const result = command
-        ? await echoRequest("/api/ai/" + command.mode, { text: command.text })
-        : await echoRequest("/api/chat", { message: message });
-
-    // Keep the typing animation visible for at least 0.8s so replies don't pop in abruptly.
-    const wait = 800 - (Date.now() - started);
-    if (wait > 0) {
-        await new Promise(resolve => setTimeout(resolve, wait));
-    }
-
-    typing.remove();
-
-    addMessage(result.text, "echo");
-
-    // Only successful exchanges are saved, so errors don't pile up in the history.
-    if (result.ok) {
-        chatHistory.push({ sender: "user", message: shown });
-        chatHistory.push({ sender: "echo", message: result.text });
-        saveChatHistory();
-    }
-
-    echoBusy = false;
-    if (sendBtn) sendBtn.disabled = false;
-    echoInput.focus();
 
 }
 

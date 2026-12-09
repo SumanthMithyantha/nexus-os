@@ -17,8 +17,12 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 MEMORY_FILE = os.path.join(DATA_DIR, "echo_memory.json")
 
-# Maximum number of messages to remember per user.
-MAX_HISTORY = 20
+# Maximum number of messages stored per user (what the chat window can show).
+# ECHO sends only the most recent few to Gemini; see CONTEXT_MESSAGES in brain.py.
+MAX_HISTORY = 100
+
+# Longest single message kept in memory (keeps the file small).
+MAX_STORED_CHARS = 8000
 
 # One lock for every read-modify-write of the memory file.
 _lock = threading.RLock()
@@ -82,6 +86,9 @@ def get_user_memory(memory, username):
 def add_message(username, role, message):
     """Add a message to a user's conversation history."""
 
+    if len(message) > MAX_STORED_CHARS:
+        message = message[:MAX_STORED_CHARS] + " …[truncated]"
+
     with _lock:
         memory = load_memory()
         user_memory = get_user_memory(memory, username)
@@ -94,6 +101,24 @@ def add_message(username, role, message):
         user_memory["history"] = user_memory["history"][-MAX_HISTORY:]
 
         save_memory(memory)
+
+
+def remove_last_message(username, role):
+    """Remove the newest history message if it has the given role.
+
+    Used when an AI request fails, so the user's unanswered message
+    doesn't stay in memory as an orphan.
+    """
+
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
+
+        history = user_memory["history"]
+
+        if history and history[-1]["role"] == role:
+            history.pop()
+            save_memory(memory)
 
 
 def get_history(username):

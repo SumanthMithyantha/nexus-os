@@ -26,9 +26,9 @@ BASE_DIR = Path(__file__).resolve().parent
 # so the environment must be ready before the imports below.
 load_dotenv(BASE_DIR / ".env")
 
-from ai.brain import get_ai_response  # noqa: E402
+from ai.brain import AI_UNAVAILABLE_MESSAGE, get_ai_response  # noqa: E402
 from ai.features import MAX_INPUT_CHARS, run_feature  # noqa: E402
-from ai.memory import clear_history  # noqa: E402
+from ai.memory import clear_history, get_history  # noqa: E402
 from ai.prompts import PROMPTS  # noqa: E402
 
 
@@ -76,6 +76,7 @@ MAX_PASSWORD = 128
 MAX_TASK_LENGTH = 200
 MAX_CHAT_LENGTH = 2000
 MAX_TOPIC_LENGTH = 100
+MAX_LABEL_LENGTH = 200
 
 # Control characters except tab, newline and carriage return (code needs those).
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -376,7 +377,27 @@ def ai_chat():
 
     response = get_ai_response(session["user"], message)
 
+    if response == AI_UNAVAILABLE_MESSAGE:
+        return jsonify({"error": response, "response": response}), 503
+
     return jsonify({"response": response})
+
+
+@app.route("/api/chat/history", methods=["GET"])
+@api_login_required
+def get_chat_history():
+    """The saved conversation, oldest first. The server's memory is the source of truth."""
+    history = [
+        {
+            "sender": "user" if chat.get("role") == "user" else "echo",
+            "message": chat.get("message", ""),
+        }
+        for chat in get_history(session["user"])
+    ]
+
+    response = jsonify({"history": history})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.route("/api/chat/clear", methods=["POST"])
@@ -397,7 +418,7 @@ def ai_feature(mode):
     """
     One-shot AI tools. Valid modes: explain_code, debug_code, refactor_code,
     generate_code, summarize_notes, study_help.
-    Body: {"text": "...", "topic": "optional, study_help only"}
+    Body: {"text": "...", "topic": "optional, study_help only", "label": "optional"}
     """
     if mode not in PROMPTS:
         return jsonify({"error": "Unknown mode"}), 404
@@ -417,11 +438,21 @@ def ai_feature(mode):
         if error:
             return jsonify({"error": error}), 400
 
+    # Optional short text to show in chat history instead of the full input.
+    label = data.get("label")
+    if label in (None, ""):
+        label = None
+    else:
+        label, error = clean_text(label, MAX_LABEL_LENGTH, "Label")
+        if error:
+            return jsonify({"error": error}), 400
+
     outcome = run_feature(
         mode,
         text,
         username=session["user"],
         topic=topic,
+        label=label,
     )
 
     if not outcome["ok"]:

@@ -64,6 +64,15 @@ FORMAT:
 """,
 }
 
+COMMANDS = {
+    "explain_code": "/explain",
+    "debug_code": "/debug",
+    "refactor_code": "/refactor",
+    "generate_code": "/generate",
+    "summarize_notes": "/summarize",
+    "study_help": "/study",
+}
+
 
 def get_task_prompt(mode):
     """Return the instruction for a mode, or None if the mode is unknown."""

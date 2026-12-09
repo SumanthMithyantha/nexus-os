@@ -4,8 +4,18 @@ from ai.memory import (
     get_history,
     get_preferences,
     get_learning_progress,
-    save_preference
+    save_preference,
+    remove_last_message
 )
+
+# How many recent messages are sent to Gemini as conversation context.
+# (More are stored, so the chat window can show them, but sending everything
+# would cost more and slow every reply.)
+CONTEXT_MESSAGES = 20
+
+# Shown when Gemini can't be reached. server.py compares against this to
+# return a real error status instead of a normal-looking reply.
+AI_UNAVAILABLE_MESSAGE = "ECHO couldn't reach its AI service just now. Try again in a moment."
 
 
 ECHO_PERSONALITY = """
@@ -111,7 +121,7 @@ def get_ai_response(username, user_message):
     detect_preference(username, user_message)
 
     # Retrieve this user's memory.
-    history = get_history(username)
+    history = get_history(username)[-CONTEXT_MESSAGES:]
     preferences = get_preferences(username)
     learning_progress = get_learning_progress(username)
 
@@ -169,7 +179,9 @@ INSTRUCTIONS:
         })
 
     except Exception:
-        return "ECHO couldn't reach its AI service just now. Try again in a moment."
+        # Don't leave the unanswered message in ECHO's memory.
+        remove_last_message(username, "user")
+        return AI_UNAVAILABLE_MESSAGE
 
     # Save ECHO's successful response.
     add_message(username, "assistant", response)

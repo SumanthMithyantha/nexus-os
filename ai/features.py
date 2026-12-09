@@ -9,8 +9,8 @@ import logging
 
 from ai.brain import ECHO_PERSONALITY
 from ai.gemini import ask_gemini
-from ai.memory import get_preferences, save_learning_progress
-from ai.prompts import get_task_prompt
+from ai.memory import add_message, get_preferences, save_learning_progress
+from ai.prompts import COMMANDS, get_task_prompt
 
 log = logging.getLogger(__name__)
 
@@ -18,9 +18,13 @@ log = logging.getLogger(__name__)
 MAX_INPUT_CHARS = 8000
 
 
-def run_feature(mode, text, username=None, topic=None):
+def run_feature(mode, text, username=None, topic=None, label=None):
     """
     Run one AI feature.
+
+    topic: only used by study_help, saved to the user's learning progress.
+    label: optional short text shown in chat history instead of the full input
+           (for example "Summarize my notes (44 characters)").
 
     Returns a dict:
         {"ok": True,  "result": "..."}
@@ -67,8 +71,18 @@ USER PREFERENCES:
             "error": "ECHO couldn't reach its AI service just now. Try again in a moment.",
         }
 
-    # Only record progress when a topic was explicitly provided.
-    if username and topic and mode == "study_help":
-        save_learning_progress(username, topic, "studied")
+    if username:
+        try:
+            # Record the exchange so the chat window (which loads history from
+            # the server) shows it after a reload, and ECHO can answer follow-ups.
+            add_message(username, "user", label or f"{COMMANDS[mode]} {text}")
+            add_message(username, "assistant", result)
+
+            # Only record progress when a topic was explicitly provided.
+            if topic and mode == "study_help":
+                save_learning_progress(username, topic, "studied")
+        except Exception:
+            # The user still gets their result if saving memory fails.
+            log.exception("Could not save '%s' exchange to memory", mode)
 
     return {"ok": True, "result": result}
