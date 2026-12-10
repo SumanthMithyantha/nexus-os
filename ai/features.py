@@ -76,7 +76,7 @@ USER PREFERENCES:
             # Record the exchange so the chat window (which loads history from
             # the server) shows it after a reload, and ECHO can answer follow-ups.
             add_message(username, "user", label or f"{COMMANDS[mode]} {text}")
-            add_message(username, "assistant", result)
+            add_message(username, "echo", result)
 
             # Only record progress when a topic was explicitly provided.
             if topic and mode == "study_help":

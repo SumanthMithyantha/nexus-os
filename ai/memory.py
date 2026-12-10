@@ -79,6 +79,7 @@ def get_user_memory(memory, username):
     memory[username].setdefault("history", [])
     memory[username].setdefault("preferences", {})
     memory[username].setdefault("learning_progress", {})
+    memory[username].setdefault("study_plans", [])
 
     return memory[username]
 
@@ -167,6 +168,89 @@ def get_learning_progress(username):
     with _lock:
         memory = load_memory()
         return get_user_memory(memory, username)["learning_progress"]
+
+
+def save_study_plan(username, plan):
+    """Save a study plan with progress tracking."""
+
+    study_plan = {
+        "plan": plan,
+        "completed_days": [],
+        "completed_topics": []
+    }
+
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
+
+        user_memory["study_plans"].append(study_plan)
+
+        save_memory(memory)
+
+
+def get_study_plans(username):
+    """Return a user's saved study plans."""
+
+    with _lock:
+        memory = load_memory()
+        return get_user_memory(memory, username)["study_plans"]
+
+
+def get_latest_study_progress(username):
+    """Return progress from the latest saved study plan."""
+
+    study_plans = get_study_plans(username)
+
+    if not study_plans or not isinstance(study_plans[-1], dict):
+        return None
+
+    latest_plan = study_plans[-1]
+
+    return {
+        "plan": latest_plan["plan"],
+        "completed_days": latest_plan["completed_days"],
+        "completed_topics": latest_plan["completed_topics"]
+    }
+
+
+def complete_study_day(username, day):
+    """Mark a day as completed in the latest study plan."""
+
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
+        study_plans = user_memory["study_plans"]
+
+        if not study_plans or not isinstance(study_plans[-1], dict):
+            return False
+
+        latest_plan = study_plans[-1]
+
+        if day not in latest_plan["completed_days"]:
+            latest_plan["completed_days"].append(day)
+
+        save_memory(memory)
+        return True
+
+
+def complete_study_topic(username, topic):
+    """Mark a topic as completed in the latest study plan."""
+
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
+        study_plans = user_memory["study_plans"]
+
+        if not study_plans or not isinstance(study_plans[-1], dict):
+            return False
+
+        latest_plan = study_plans[-1]
+
+        if topic not in latest_plan["completed_topics"]:
+            latest_plan["completed_topics"].append(topic)
+
+        save_memory(memory)
+        return True
 
 
 def clear_history(username):

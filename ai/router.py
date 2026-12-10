@@ -1,4 +1,3 @@
-
 import re
 
 
@@ -10,6 +9,29 @@ def route_command(username, message, task_actions=None):
     text = message.strip()
 
     try:
+        # Complete a study-plan day
+        match = re.match(
+            r"^(?:mark|complete|finish)\s+(?:study\s+)?day\s+(\d+)(?:\s+as\s+completed)?[.!]?$",
+            text,
+            re.I
+        )
+        if match:
+            return task_actions["complete_study_day"](
+                username, int(match.group(1))
+            )
+
+        # Complete a study-plan topic
+        # (the (?!task\b) check keeps "mark task X as completed" out of this rule)
+        match = re.match(
+            r"^(?:mark|complete|finish)\s+(?:topic\s+)?(?!task\b)(.+?)\s+as\s+completed[.!]?$",
+            text,
+            re.I
+        )
+        if match:
+            return task_actions["complete_study_topic"](
+                username, match.group(1).strip()
+            )
+
         # Add task
         match = re.match(
             r"^(?:add|new)\s+(?:a\s+)?task\s*[:\-]?\s*(.+)$",
@@ -27,6 +49,41 @@ def route_command(username, message, task_actions=None):
         )
         if match:
             return task_actions["complete"](username, match.group(1).strip())
+
+        # Delete task
+        match = re.match(
+            r"^(?:delete|remove)\s+(?:a\s+)?task\s*[:\-]?\s*(.+)$",
+            text,
+            re.I
+        )
+        if match:
+            return task_actions["delete"](username, match.group(1).strip())
+
+        # Show XP and level progress
+        if re.match(
+            r"^(?:(?:show|check)\s+)?(?:my\s+)?(?:xp|experience points|level|progress)\??$"
+            r"|^(?:how much\s+xp\s+do\s+i\s+have|what(?:'s| is)\s+my\s+(?:current\s+)?(?:xp|level|progress))\??$",
+            text,
+            re.I
+        ):
+            return task_actions["progress"](username)
+
+        # Show productivity summary
+        if re.match(
+            r"^(?:show|check|summarize)\s+(?:my\s+)?productivity(?:\s+summary)?\??$"
+            r"|^how productive am i\??$",
+            text,
+            re.I
+        ):
+            return task_actions["productivity"](username)
+        
+        # Show study-plan progress
+        if re.match(
+            r"^(?:show|check|view)\s+(?:my\s+)?study\s+progress\??$",
+            text,
+            re.I
+        ):
+            return task_actions["study_progress"](username)
 
         # Show tasks
         if re.match(

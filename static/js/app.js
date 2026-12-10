@@ -996,11 +996,90 @@ function parseEchoCommand(message) {
 
 let echoBusy = false;
 
+
+// ==========================
+// ECHO FILE UPLOAD
+// ==========================
+
+const fileInput = document.getElementById("echo-file");
+const fileBtn = document.getElementById("file-btn");
+
+let echoFileBusy = false;
+
+if (fileBtn && fileInput) {
+
+    fileBtn.addEventListener("click", () => {
+        if (!echoBusy && !echoFileBusy) {
+            fileInput.click();
+        }
+    });
+
+    fileInput.addEventListener("change", async () => {
+
+        const file = fileInput.files[0];
+        if (!file || echoBusy || echoFileBusy) return;
+
+        echoFileBusy = true;
+        fileBtn.disabled = true;
+
+        try {
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const response = await fetch("/api/read-file", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not read file.");
+            }
+
+            const extension = file.name.split(".").pop().toLowerCase();
+
+            const codeExtensions = ["py", "html", "css", "js"];
+
+            const command = codeExtensions.includes(extension)
+                ? "/explain "
+                : "/summarize ";
+
+            const label = `Read file: ${data.filename}`;
+
+            if (data.truncated) {
+                showToast("File was shortened to fit ECHO's input limit.", "info");
+            }
+
+            // Release upload lock before sending to ECHO.
+            echoFileBusy = false;
+            fileBtn.disabled = false;
+
+            sendMessage(command + data.content, label);
+
+        } catch (error) {
+
+            showToast(error.message, "error");
+
+        } finally {
+
+            echoFileBusy = false;
+            fileBtn.disabled = false;
+            fileInput.value = "";
+
+        }
+
+    });
+
+}
+
+
 // sendMessage() reads the chat box. A button can instead pass the text to send
 // and a short label to show in the chat (so a whole note isn't pasted into the chat window).
 async function sendMessage(forcedText, shownLabel) {
 
-    if (echoBusy) return;
+    if (echoBusy || echoFileBusy) return;
 
     const fromButton = typeof forcedText === "string";
 
@@ -1115,8 +1194,8 @@ async function sendMessage(forcedText, shownLabel) {
 
         // Refresh dashboard widgets when ECHO changes tasks.
         const isTaskCommand =
-            /^(add|new)\s+(a\s+)?task\b|^(done|complete|finish)\b|^(show|list|what|what's|whats)\b.*\b(tasks|goals)\b/i
-                .test(message.trim());
+    /^(add|new)\s+(a\s+)?task\b|^(done|complete|finish)\b|^(delete|remove)\s+(a\s+)?task\b|^(show|list|what|what's|whats)\b.*\b(tasks|goals)\b/i
+        .test(message.trim());
 
         if (result.ok && !command && isTaskCommand) {
             try {

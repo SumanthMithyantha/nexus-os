@@ -278,9 +278,27 @@
                         <div class="echo-message">Hi, I’m ECHO. What are you working on today?</div>
                     </div>
                     <div class="echo-input-area">
-                        <input type="text" id="echo-input" class="field" placeholder="Ask ECHO anything" aria-label="Message ECHO" autocomplete="off">
-                        <button id="voice-btn" class="icon-btn bordered" type="button" aria-label="Voice input"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button>
-                        <button id="send-btn" class="btn btn-primary" type="button"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Send</button>
+                        <input type="text" id="echo-input" class="field"
+                               placeholder="Ask ECHO anything"
+                               aria-label="Message ECHO" autocomplete="off">
+
+                        <input type="file" id="echo-file"
+                               accept=".txt,.md,.py,.html,.css,.js,.json,.csv,"
+                               hidden>
+
+                        <button id="file-btn" class="icon-btn bordered"
+                                type="button" aria-label="Upload file" title="Upload file">
+                            <svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>
+                        </button>
+
+                        <button id="voice-btn" class="icon-btn bordered"
+                                type="button" aria-label="Voice input">
+                            <svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>
+                        </button>
+
+                        <button id="send-btn" class="btn btn-primary" type="button">
+                            <svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Send
+                        </button>
                     </div>
                 </div>
             </section>

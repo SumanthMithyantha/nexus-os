@@ -5,8 +5,13 @@ from ai.memory import (
     get_preferences,
     get_learning_progress,
     save_preference,
-    remove_last_message
+    remove_last_message,
+    get_study_plans,
+    save_study_plan,
+    complete_study_day,
+    complete_study_topic,
 )
+
 from ai.router import route_command
 
 
@@ -99,7 +104,27 @@ MODES = {
     "explain": "MODE: Explaining. Use simple language, one small practical example, and explain WHY it works.",
     "create": "MODE: Creating code. Give complete, working code in one code block, then a one-line note on how to use it.",
     "summary": "MODE: Summarizing. Give key points and any action items, nothing more.",
-    "study": "MODE: Study planning. Build a realistic plan with time blocks. If the deadline or available time is missing, ask for it.",
+    "study": """
+MODE: Study planning.
+
+Help the user create a realistic and manageable study plan.
+
+RULES:
+- Ask for the subject or topics if missing.
+- Ask for the available study time and deadline if missing.
+- Divide large topics into smaller study sessions.
+- Include short breaks.
+- Prioritize difficult and important topics.
+- Avoid unrealistic schedules.
+
+FORMAT:
+1. Study goal
+2. Daily schedule with time blocks
+3. Topics to cover
+4. Revision time
+5. Practice questions or tasks
+6. Progress checkpoint
+""",
 }
 
 
@@ -156,8 +181,6 @@ def get_ai_response(username, user_message, task_actions=None):
         add_message(username, "assistant", command_reply)
         return command_reply
 
-
-
     # Save the user's message.
     add_message(username, "user", user_message)
 
@@ -168,6 +191,7 @@ def get_ai_response(username, user_message, task_actions=None):
     history = get_history(username)[-CONTEXT_MESSAGES:]
     preferences = get_preferences(username)
     learning_progress = get_learning_progress(username)
+    study_plans = get_study_plans(username)
 
     # Convert preferences into readable instructions.
     preferences_text = "\n".join(
@@ -180,6 +204,29 @@ def get_ai_response(username, user_message, task_actions=None):
         f"- {topic}: {status}"
         for topic, status in learning_progress.items()
     )
+
+    # Convert saved study plans into readable instructions.
+    study_plan_lines = []
+
+    for index, plan in enumerate(study_plans, start=1):
+
+        if isinstance(plan, dict):
+            plan_text = plan.get("plan", "")
+            completed_days = plan.get("completed_days", [])
+            completed_topics = plan.get("completed_topics", [])
+
+            study_plan_lines.append(
+                f"Plan {index}: {plan_text}\n"
+                f"Completed days: {completed_days}\n"
+                f"Completed topics: {completed_topics}"
+            )
+
+        else:
+            study_plan_lines.append(
+                f"Plan {index}: {plan}"
+            )
+
+    study_plans_text = "\n\n".join(study_plan_lines)
 
     # Convert saved messages into Gemini's structured format.
     conversation = []
@@ -195,9 +242,6 @@ def get_ai_response(username, user_message, task_actions=None):
     # Gemini expects the conversation to start with a user message.
     while conversation and conversation[0]["role"] == "model":
         conversation.pop(0)
-
-
-
 
     # Pick a task mode, if the message fits one.
     mode = detect_mode(user_message)
@@ -215,8 +259,10 @@ USER PREFERENCES:
 LEARNING PROGRESS:
 {learning_text if learning_text else "No learning progress recorded yet."}
 
-{mode_text}
+SAVED STUDY PLANS:
+{study_plans_text if study_plans_text else "No saved study plans yet."}
 
+{mode_text}
 
 INSTRUCTIONS:
 - Use saved preferences when relevant.
@@ -240,5 +286,9 @@ INSTRUCTIONS:
 
     # Save ECHO's successful response.
     add_message(username, "assistant", response)
+
+    # Save newly generated study plans.
+    if mode == "study":
+        save_study_plan(username, response)
 
     return response

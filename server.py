@@ -19,6 +19,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -28,7 +29,13 @@ load_dotenv(BASE_DIR / ".env")
 
 from ai.brain import AI_UNAVAILABLE_MESSAGE, get_ai_response  # noqa: E402
 from ai.features import MAX_INPUT_CHARS, run_feature  # noqa: E402
-from ai.memory import clear_history, get_history  # noqa: E402
+from ai.memory import (  # noqa: E402
+    clear_history,
+    get_history,
+    complete_study_day,
+    complete_study_topic,
+    get_latest_study_progress,
+)
 from ai.prompts import PROMPTS  # noqa: E402
 
 
@@ -61,7 +68,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     PERMANENT_SESSION_LIFETIME=timedelta(days=14),
-    MAX_CONTENT_LENGTH=100 * 1024,  # reject oversized requests (100 KB)
+    MAX_CONTENT_LENGTH=2 * 1024 * 1024,  # reject oversized requests (2 MB)
 )
 
 XP_PER_LEVEL = 100
@@ -77,6 +84,9 @@ MAX_TASK_LENGTH = 200
 MAX_CHAT_LENGTH = 2000
 MAX_TOPIC_LENGTH = 100
 MAX_LABEL_LENGTH = 200
+
+# Text files ECHO can read through /api/read-file.
+ALLOWED_FILE_EXTENSIONS = {".txt", ".md", ".py", ".html", ".css", ".js", ".json", ".csv"}
 
 # Control characters except tab, newline and carriage return (code needs those).
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -376,19 +386,65 @@ def ai_chat():
         return jsonify({"error": error, "response": error}), 400
 
     response = get_ai_response(
-    session["user"],
-    message,
-    task_actions={
-        "add": echo_add_task,
-        "complete": echo_complete_task,
-        "show": echo_show_tasks,
-    }
-)
+        session["user"],
+        message,
+        task_actions=TASK_ACTIONS,
+    )
 
     if response == AI_UNAVAILABLE_MESSAGE:
         return jsonify({"error": response, "response": response}), 503
 
     return jsonify({"response": response})
+
+
+@app.route("/api/read-file", methods=["POST"])
+@api_login_required
+def read_file():
+    """
+    Read a text file the user uploads and return its contents.
+
+    Send multipart/form-data with the file in a field named "file".
+    The file is read in memory and never saved to disk.
+    Returns: {"filename": "...", "content": "...", "truncated": false}
+    """
+    upload = request.files.get("file")
+
+    if upload is None or not upload.filename:
+        return jsonify({"error": "Choose a file to read."}), 400
+
+    filename = secure_filename(upload.filename)
+    extension = Path(filename).suffix.lower()
+
+    if extension not in ALLOWED_FILE_EXTENSIONS:
+        allowed = ", ".join(sorted(ALLOWED_FILE_EXTENSIONS))
+        return jsonify({"error": f"Unsupported file type. Allowed: {allowed}."}), 400
+
+    raw = upload.read()
+
+    # A NUL byte means this is a binary file, not text.
+    if b"\x00" in raw:
+        return jsonify({"error": "That doesn't look like a text file."}), 400
+
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return jsonify({"error": "The file must be UTF-8 text."}), 400
+
+    text = CONTROL_CHARS_RE.sub("", text).strip()
+
+    if not text:
+        return jsonify({"error": "That file is empty."}), 400
+
+    # Keep the result within what the AI tools accept.
+    truncated = len(text) > MAX_INPUT_CHARS
+    if truncated:
+        text = text[:MAX_INPUT_CHARS]
+
+    return jsonify({
+        "filename": filename,
+        "content": text,
+        "truncated": truncated,
+    })
 
 
 @app.route("/api/chat/history", methods=["GET"])
@@ -469,6 +525,12 @@ def ai_feature(mode):
     return jsonify({"response": outcome["result"]})
 
 
+# =========================
+# ECHO DASHBOARD ACTIONS
+# (called by ai/router.py through TASK_ACTIONS below; each one
+#  returns the reply text that ECHO shows in the chat)
+# =========================
+
 def echo_add_task(username, title):
     """Add a task to the user's real dashboard task list."""
     title = title.strip()
@@ -525,6 +587,34 @@ def echo_complete_task(username, title):
     return f"🎯 Done: **{title}**. You earned {awarded} XP."
 
 
+def echo_delete_task(username, title):
+    """Delete a task belonging to the specified user."""
+    title = title.strip()
+
+    if not title:
+        return "Please provide a task title."
+
+    with _lock:
+        tasks = load_tasks()
+
+        task = next(
+            (
+                t for t in tasks
+                if t.get("username") == username
+                and t.get("text", "").lower() == title.lower()
+            ),
+            None
+        )
+
+        if not task:
+            return f"I couldn't find a task called '{title}'."
+
+        tasks.remove(task)
+        save_tasks(tasks)
+
+    return f"Task deleted: **{title}**"
+
+
 def echo_show_tasks(username):
     """Show the user's existing dashboard tasks."""
     tasks = [
@@ -543,6 +633,114 @@ def echo_show_tasks(username):
     return "📋 **Your dashboard tasks**\n" + "\n".join(lines)
 
 
+def echo_show_progress(username):
+    """Show the user's current XP and level progress."""
+    users = load_users()
+    user = find_user(users, username)
+
+    if not user:
+        return "I couldn't find your account progress."
+
+    normalize_user(user)
+
+    xp = user["xp"]
+    level = user["level"]
+    remaining = XP_PER_LEVEL - (xp % XP_PER_LEVEL)
+
+    return (
+        f"Your current progress: **Level {level}** "
+        f"with **{xp} XP**. "
+        f"You need {remaining} more XP to reach "
+        f"Level {level + 1}."
+    )
+
+
+def echo_show_productivity(username):
+    """Summarize the user's dashboard productivity."""
+    tasks = [
+        task for task in load_tasks()
+        if task.get("username") == username
+    ]
+
+    total = len(tasks)
+    completed = sum(1 for task in tasks if task.get("completed"))
+    pending = total - completed
+
+    user = find_user(load_users(), username)
+
+    if not user:
+        return "I couldn't find your productivity information."
+
+    state = user_state(normalize_user(user))
+    rewards = state["rewards"]
+
+    return (
+        f"**Your productivity summary**\n\n"
+        f"Total tasks: {total}\n"
+        f"Completed tasks: {completed}\n"
+        f"Pending tasks: {pending}\n\n"
+        f"Level: {state['level']}\n"
+        f"XP: {state['xp']}\n\n"
+        f"Daily reward: {'Claimed' if rewards['daily'] else 'Not claimed'}\n"
+        f"Habit reward: {'Claimed' if rewards['habits'] else 'Not claimed'}\n"
+        f"Goals reward: {'Claimed' if rewards['goals'] else 'Not claimed'}"
+    )
+
+
+def echo_complete_study_day(username, day):
+    """Mark a day complete in the latest study plan."""
+    if not complete_study_day(username, day):
+        return "I couldn't find a compatible saved study plan."
+
+    return f"Great work! Day {day} has been marked as completed."
+
+
+def echo_complete_study_topic(username, topic):
+    """Mark a topic complete in the latest study plan."""
+    if not complete_study_topic(username, topic):
+        return "I couldn't find a compatible saved study plan."
+
+    return f"Great work! '{topic}' has been marked as completed."
+
+
+def echo_show_study_progress(username):
+    """Show progress from the latest saved study plan."""
+
+    progress = get_latest_study_progress(username)
+
+    if not progress:
+        return "You don't have a compatible saved study plan yet."
+
+    days = progress["completed_days"]
+    topics = progress["completed_topics"]
+
+    completed_days = ", ".join(
+        f"Day {day}" for day in days
+    ) or "None"
+
+    completed_topics = ", ".join(topics) or "None"
+
+    return (
+        "**Your study progress**\n\n"
+        f"Completed days: {completed_days}\n"
+        f"Completed topics: {completed_topics}"
+    )
+
+
+# The commands ai/router.py can run. Defined after the functions above so every
+# name exists when the dictionary is built.
+TASK_ACTIONS = {
+    "add": echo_add_task,
+    "complete": echo_complete_task,
+    "show": echo_show_tasks,
+    "delete": echo_delete_task,
+    "progress": echo_show_progress,
+    "productivity": echo_show_productivity,
+    "complete_study_day": echo_complete_study_day,
+    "complete_study_topic": echo_complete_study_topic,
+    "study_progress": echo_show_study_progress,
+}
+
 
 # =========================
 # TASKS
@@ -558,7 +756,7 @@ def get_tasks():
 @app.route("/api/tasks", methods=["POST"])
 @api_login_required
 def add_task():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     text = str(data.get("task", "")).strip()
 
     if not text:
