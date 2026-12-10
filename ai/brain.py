@@ -7,10 +7,10 @@ from ai.memory import (
     save_preference,
     remove_last_message
 )
+from ai.router import route_command
+
 
 # How many recent messages are sent to Gemini as conversation context.
-# (More are stored, so the chat window can show them, but sending everything
-# would cost more and slow every reply.)
 CONTEXT_MESSAGES = 20
 
 # Shown when Gemini can't be reached. server.py compares against this to
@@ -83,6 +83,41 @@ IMPORTANT:
 - Prioritise accuracy, clarity and usefulness.
 """
 
+CAPABILITIES = """
+WHAT YOU CAN DO IN NEXUS OS:
+- Chat, explain, debug, refactor and generate code.
+- Read files from the user's uploads folder when they mention a filename.
+- Dashboard commands run automatically when the user types them exactly like:
+  "add task: <title>", "done: <title>", "show today's goals".
+- You cannot change the dashboard any other way. Never claim you added,
+  changed or saved something unless a command handled it. If the user asks
+  for a dashboard action, tell them the exact command to type.
+"""
+
+MODES = {
+    "debug": "MODE: Debugging. Identify the likely root cause first, show the fixed code, then explain the fix briefly.",
+    "explain": "MODE: Explaining. Use simple language, one small practical example, and explain WHY it works.",
+    "create": "MODE: Creating code. Give complete, working code in one code block, then a one-line note on how to use it.",
+    "summary": "MODE: Summarizing. Give key points and any action items, nothing more.",
+    "study": "MODE: Study planning. Build a realistic plan with time blocks. If the deadline or available time is missing, ask for it.",
+}
+
+
+def detect_mode(message):
+    """Pick a task mode from simple keywords (returns None if nothing fits)."""
+    low = message.lower()
+    if any(k in low for k in ("debug", "traceback", "error", "not working", "bug")):
+        return "debug"
+    if "study plan" in low or "plan my study" in low or low.startswith("/study"):
+        return "study"
+    if "summarize" in low or "summary" in low:
+        return "summary"
+    if low.startswith(("create", "generate", "write", "make")):
+        return "create"
+    if low.startswith(("explain", "what is", "what are", "how does", "how do")):
+        return "explain"
+    return None
+
 
 def detect_preference(username, user_message):
     """
@@ -106,13 +141,22 @@ def detect_preference(username, user_message):
         )
 
 
-def get_ai_response(username, user_message):
+def get_ai_response(username, user_message, task_actions=None):
     """
     Process a user's message using ECHO's personality and memory.
     """
 
     if not user_message or not user_message.strip():
         return "Please type a message."
+
+    # 1. Dashboard commands are handled directly, without calling Gemini.
+    command_reply = route_command(username, user_message, task_actions)
+    if command_reply is not None:
+        add_message(username, "user", user_message)
+        add_message(username, "assistant", command_reply)
+        return command_reply
+
+
 
     # Save the user's message.
     add_message(username, "user", user_message)
@@ -149,19 +193,30 @@ def get_ai_response(username, user_message):
         })
 
     # Gemini expects the conversation to start with a user message.
-    # Trimming old history (or a failed request) can leave a model message first.
     while conversation and conversation[0]["role"] == "model":
         conversation.pop(0)
+
+
+
+
+    # Pick a task mode, if the message fits one.
+    mode = detect_mode(user_message)
+    mode_text = MODES[mode] if mode else ""
 
     # Add ECHO's personality and memory to system instructions.
     prompt = f"""
 {ECHO_PERSONALITY}
+
+{CAPABILITIES}
 
 USER PREFERENCES:
 {preferences_text if preferences_text else "No saved preferences yet."}
 
 LEARNING PROGRESS:
 {learning_text if learning_text else "No learning progress recorded yet."}
+
+{mode_text}
+
 
 INSTRUCTIONS:
 - Use saved preferences when relevant.

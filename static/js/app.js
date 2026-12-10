@@ -1113,6 +1113,22 @@ async function sendMessage(forcedText, shownLabel) {
             saveChatHistory();
         }
 
+        // Refresh dashboard widgets when ECHO changes tasks.
+        const isTaskCommand =
+            /^(add|new)\s+(a\s+)?task\b|^(done|complete|finish)\b|^(show|list|what|what's|whats)\b.*\b(tasks|goals)\b/i
+                .test(message.trim());
+
+        if (result.ok && !command && isTaskCommand) {
+            try {
+                await loadTasks();
+                await loadXP();
+                await loadAchievements();
+                await loadBadges();
+            } catch (error) {
+                console.error("Dashboard refresh failed:", error);
+            }
+        }
+
     } catch (error) {
 
         console.error("ECHO message error:", error);

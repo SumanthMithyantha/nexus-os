@@ -375,7 +375,15 @@ def ai_chat():
         # data.response still shows the problem to the user.
         return jsonify({"error": error, "response": error}), 400
 
-    response = get_ai_response(session["user"], message)
+    response = get_ai_response(
+    session["user"],
+    message,
+    task_actions={
+        "add": echo_add_task,
+        "complete": echo_complete_task,
+        "show": echo_show_tasks,
+    }
+)
 
     if response == AI_UNAVAILABLE_MESSAGE:
         return jsonify({"error": response, "response": response}), 503
@@ -459,6 +467,81 @@ def ai_feature(mode):
         return jsonify({"error": outcome["error"]}), 400
 
     return jsonify({"response": outcome["result"]})
+
+
+def echo_add_task(username, title):
+    """Add a task to the user's real dashboard task list."""
+    title = title.strip()
+
+    if not title:
+        return "Please provide a task title."
+
+    if len(title) > MAX_TASK_LENGTH:
+        return f"Tasks can be up to {MAX_TASK_LENGTH} characters."
+
+    with _lock:
+        tasks = load_tasks()
+        tasks.append({
+            "username": username,
+            "text": title,
+            "completed": False
+        })
+        save_tasks(tasks)
+
+    return f"✅ Task added: **{title}**"
+
+
+def echo_complete_task(username, title):
+    """Complete a user's task and award XP using the existing system."""
+    with _lock:
+        tasks = load_tasks()
+
+        task = next(
+            (
+                t for t in tasks
+                if t.get("username") == username
+                and t.get("text", "").lower() == title.lower()
+                and not t.get("completed")
+            ),
+            None
+        )
+
+        if not task:
+            return f"I couldn't find an open task called '{title}'."
+
+        task["completed"] = True
+        save_tasks(tasks)
+
+        users = load_users()
+        user = find_user(users, username)
+
+        awarded = 0
+        if user:
+            normalize_user(user)
+            award_xp(user, TASK_XP)
+            save_users(users)
+            awarded = TASK_XP
+
+    return f"🎯 Done: **{title}**. You earned {awarded} XP."
+
+
+def echo_show_tasks(username):
+    """Show the user's existing dashboard tasks."""
+    tasks = [
+        task for task in load_tasks()
+        if task.get("username") == username
+    ]
+
+    if not tasks:
+        return "You have no tasks yet. Want to add one?"
+
+    lines = [
+        f"{'✔' if task.get('completed') else '○'} {task.get('text', '')}"
+        for task in tasks
+    ]
+
+    return "📋 **Your dashboard tasks**\n" + "\n".join(lines)
+
 
 
 # =========================

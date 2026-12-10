@@ -44,6 +44,7 @@ Thumbs.db
 # ==========================
 *.tmp
 *.temp
+static/js/app-backup.js
 
 # ==========================
 # Build / Cache
