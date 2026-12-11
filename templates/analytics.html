@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NEXUS OS · Analytics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/analytics.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <a class="back" href="/">← Dashboard</a>
+      <h1>Analytics</h1>
+    </div>
+    <div class="range-bar" role="group" aria-label="Date range">
+      <button data-range="7">7 days</button>
+      <button data-range="30" class="active">30 days</button>
+      <button data-range="all">All time</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Summary cards -->
+    <section class="kpis">
+      <div class="kpi"><span class="kpi-label">Total XP</span><strong id="kpiXp">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Tasks done this week</span><strong id="kpiTasks">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Coding this week</span><strong id="kpiCoding">–</strong></div>
+      <div class="kpi"><span class="kpi-label">Activity streak</span><strong id="kpiStreak">–</strong></div>
+    </section>
+
+    <div class="grid">
+      <!-- 6.3 XP -->
+      <article class="card wide">
+        <h2>XP over time</h2>
+        <div class="chart-box"><canvas id="xpChart"></canvas></div>
+        <p class="empty" hidden>No XP logged yet. Complete a task to start the chart.</p>
+      </article>
+
+      <!-- 6.4 Coding time -->
+      <article class="card">
+        <h2>Coding time</h2>
+        <div class="timer">
+          <input id="timerTopic" type="text" maxlength="60" placeholder="What are you working on?">
+          <button id="timerBtn" class="primary">Start</button>
+          <span id="timerClock" class="clock">00:00:00</span>
+        </div>
+        <div class="manual">
+          <input id="manualMinutes" type="number" min="1" step="1" placeholder="Minutes">
+          <button id="manualBtn">Add manually</button>
+        </div>
+        <div class="chart-box"><canvas id="codingChart"></canvas></div>
+        <p class="empty" hidden>No coding sessions yet. Start the timer above.</p>
+      </article>
+
+      <article class="card">
+        <h2>Time by topic</h2>
+        <div class="chart-box"><canvas id="codingTopicChart"></canvas></div>
+        <p class="empty" hidden>Topics appear after your first session.</p>
+      </article>
+
+      <!-- 6.5 Weekly -->
+      <article class="card wide">
+        <div class="card-head">
+          <h2>Weekly progress</h2>
+          <select id="weeklyMetric" aria-label="Weekly metric">
+            <option value="tasks">Tasks completed</option>
+            <option value="xp">XP earned</option>
+            <option value="minutes">Coding minutes</option>
+          </select>
+        </div>
+        <p id="weeklySummary" class="muted"></p>
+        <div class="chart-box"><canvas id="weeklyChart"></canvas></div>
+      </article>
+
+      <!-- 6.7 Tasks -->
+      <article class="card">
+        <h2>Task statistics</h2>
+        <p id="taskRate" class="muted"></p>
+        <div class="chart-box"><canvas id="taskStatusChart"></canvas></div>
+        <p class="empty" hidden>No tasks yet.</p>
+      </article>
+
+      <article class="card">
+        <h2>Tasks by category</h2>
+        <div class="chart-box"><canvas id="taskCategoryChart"></canvas></div>
+        <p class="empty" hidden>No tasks yet.</p>
+      </article>
+
+      <!-- 6.8 Learning -->
+      <article class="card">
+        <h2>Learning progress</h2>
+        <div class="chart-box"><canvas id="learningChart"></canvas></div>
+        <p class="empty" hidden>No study topics completed yet.</p>
+      </article>
+
+      <article class="card">
+        <h2>Topics studied</h2>
+        <div class="chart-box"><canvas id="learningTopicChart"></canvas></div>
+        <p class="empty" hidden>No study topics completed yet.</p>
+      </article>
+
+      <!-- 6.6 Goals -->
+      <article class="card wide">
+        <div class="card-head">
+          <h2>Monthly goals <span id="goalMonth" class="muted"></span></h2>
+        </div>
+        <form id="goalForm" class="goal-form" autocomplete="off">
+          <input id="goalTitle" type="text" maxlength="80" placeholder="Goal, e.g. Code 30 hours" required>
+          <select id="goalMetric">
+            <option value="coding_hours">Coding hours</option>
+            <option value="tasks">Tasks completed</option>
+            <option value="xp">XP earned</option>
+            <option value="study_topics">Study topics</option>
+            <option value="manual">Manual</option>
+          </select>
+          <input id="goalTarget" type="number" min="1" step="any" placeholder="Target" required>
+          <button class="primary" type="submit">Add goal</button>
+        </form>
+        <div id="goalList" class="goal-list"></div>
+        <p id="goalEmpty" class="empty" hidden>No goals for this month yet.</p>
+      </article>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/analytics.js') }}"></script>
+</body>
+</html>

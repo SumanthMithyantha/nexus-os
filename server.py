@@ -1,7 +1,7 @@
 """
 NEXUS OS Flask backend.
 
-Run:   python server.py
+Run:   py server.py
 Dev:   set FLASK_DEBUG=1 for auto-reload (local use only - never expose debug mode).
 """
 
@@ -11,7 +11,7 @@ import re
 import secrets
 import tempfile
 import threading
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 
@@ -20,6 +20,7 @@ from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
+
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -37,6 +38,10 @@ from ai.memory import (  # noqa: E402
     get_latest_study_progress,
 )
 from ai.prompts import PROMPTS  # noqa: E402
+
+# Phase 6: analytics blueprint and storage (XP log, coding sessions, goals).
+from analytics import analytics_bp  # noqa: E402
+import analytics_store as store  # noqa: E402
 
 
 # =========================
@@ -70,6 +75,9 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(days=14),
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,  # reject oversized requests (2 MB)
 )
+
+app.register_blueprint(analytics_bp)
+
 
 XP_PER_LEVEL = 100
 TASK_XP = 20
@@ -572,6 +580,7 @@ def echo_complete_task(username, title):
             return f"I couldn't find an open task called '{title}'."
 
         task["completed"] = True
+        task["completed_at"] = datetime.now().isoformat(timespec="seconds")
         save_tasks(tasks)
 
         users = load_users()
@@ -582,8 +591,10 @@ def echo_complete_task(username, title):
             normalize_user(user)
             award_xp(user, TASK_XP)
             save_users(users)
+            store.log_xp(TASK_XP, source="task")
             awarded = TASK_XP
 
+    # Outside the "if user" block, so this always returns a message.
     return f"🎯 Done: **{title}**. You earned {awarded} XP."
 
 
@@ -787,6 +798,7 @@ def complete_task(index):
             return jsonify({"message": "Task already completed", "awarded": 0})
 
         task["completed"] = True
+        task["completed_at"] = datetime.now().isoformat(timespec="seconds")
         save_tasks(tasks)
 
         # XP is granted here, once per task, so it can't be farmed from the client.
@@ -797,6 +809,7 @@ def complete_task(index):
             normalize_user(user)
             award_xp(user, TASK_XP)
             save_users(users)
+            store.log_xp(TASK_XP, source="task")
             awarded = TASK_XP
 
     return jsonify({"message": "Task completed", "awarded": awarded})
@@ -858,6 +871,7 @@ def claim_reward(kind, amount, achievement=None):
         if achievement and achievement not in user["achievements"]:
             user["achievements"].append(achievement)
         save_users(users)
+        store.log_xp(amount, source=kind)
 
     return jsonify({
         "already_claimed": False,

@@ -1,0 +1,105 @@
+:root {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel-2: #1c2330;
+  --border: #272f3d;
+  --text: #e6edf3;
+  --muted: #8b95a5;
+  --accent: #6c8cff;
+  --accent-2: #38d9a9;
+  --danger: #ff6b6b;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 24px clamp(16px, 4vw, 40px) 8px;
+}
+.topbar h1 { margin: 4px 0 0; font-size: 1.75rem; }
+.back { color: var(--muted); text-decoration: none; font-size: .85rem; }
+.back:hover { color: var(--text); }
+
+main { padding: 16px clamp(16px, 4vw, 40px) 48px; max-width: 1280px; margin: 0 auto; }
+
+/* ---------- buttons / inputs ---------- */
+button, input, select {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+button { cursor: pointer; transition: background .15s, border-color .15s; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+button.primary:hover { filter: brightness(1.1); }
+button.danger { color: var(--danger); }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.range-bar { display: flex; gap: 6px; }
+.range-bar button.active { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+
+/* ---------- KPI cards ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+.kpi-label { display: block; color: var(--muted); font-size: .8rem; }
+.kpi strong { font-size: 1.8rem; letter-spacing: -.02em; }
+
+/* ---------- chart cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; min-width: 0; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { margin: 0 0 12px; font-size: 1rem; font-weight: 600; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.chart-box { position: relative; height: 260px; }
+.muted { color: var(--muted); font-size: .85rem; font-weight: 400; }
+.empty { color: var(--muted); text-align: center; padding: 48px 8px; margin: 0; }
+
+/* ---------- timer ---------- */
+.timer, .manual { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.timer input { flex: 1 1 160px; min-width: 0; }
+.manual input { width: 110px; }
+.clock { font-variant-numeric: tabular-nums; font-size: 1.15rem; min-width: 5.5em; text-align: right; }
+.clock.running { color: var(--accent-2); }
+
+/* ---------- goals ---------- */
+.goal-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.goal-form input[type="text"] { flex: 2 1 220px; min-width: 0; }
+.goal-form input[type="number"] { width: 110px; }
+.goal-list { display: grid; gap: 12px; }
+.goal { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.goal-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.goal-title { font-weight: 600; overflow-wrap: anywhere; }
+.goal-meta { color: var(--muted); font-size: .85rem; }
+.bar { height: 10px; background: #0f141c; border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .4s ease; }
+.goal.done .bar > span { background: var(--accent-2); }
+.goal-actions { display: flex; gap: 6px; align-items: center; }
+.goal-actions input { width: 80px; padding: 4px 8px; }
+.goal-actions button { padding: 4px 10px; font-size: .85rem; }
+
+/* ---------- toast ---------- */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+.toast.error { border-color: var(--danger); }
+
+[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: 1fr; }
+  .chart-box { height: 230px; }
+}

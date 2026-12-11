@@ -74,6 +74,7 @@ instance/
 users.json
 tasks.json
 users.local.backup.json
+data/*.json
 
 # ECHO conversation memory
 data/echo_memory.json
