@@ -130,11 +130,16 @@ def test_resolve_days():
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "TASKS_FILE", str(tmp_path / "tasks.json"))
     app = Flask(__name__,
                 template_folder=os.path.join(ROOT, "templates"),
                 static_folder=os.path.join(ROOT, "static"))
+    app.secret_key = "test"
     app.register_blueprint(an.analytics_bp)
-    return app.test_client()
+    test_client = app.test_client()
+    with test_client.session_transaction() as sess:
+        sess["user"] = "tester"
+    return test_client
 
 
 def test_page_renders(client):

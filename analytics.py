@@ -7,7 +7,7 @@ Part 2: Flask blueprint exposing them as JSON for Chart.js.
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, redirect, render_template, request, session
 
 import analytics_store as store
 
@@ -286,7 +286,14 @@ def summary(tasks, xp_log, sessions, study, today):
 # =========================================================================== #
 analytics_bp = Blueprint("analytics", __name__)
 
-
+@analytics_bp.before_request
+def require_login():
+    """Every analytics route needs a logged-in user (same rule as the rest of the app)."""
+    if "user" not in session:
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "Unauthorized"}), 401
+        return redirect("/login")
+    
 def _today():
     return datetime.now().date()
 
