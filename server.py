@@ -708,10 +708,15 @@ def echo_complete_study_day(username, day):
 
 def echo_complete_study_topic(username, topic):
     """Mark a topic complete in the latest study plan."""
+    progress = get_latest_study_progress(username)
+    already_done = bool(progress) and topic in progress["completed_topics"]
+
     if not complete_study_topic(username, topic):
         return "I couldn't find a compatible saved study plan."
 
-    store.log_study(topic)
+    # Log only the first completion, so the learning chart doesn't double-count.
+    if not already_done:
+        store.log_study(topic)
 
     return f"Great work! '{topic}' has been marked as completed."
 
