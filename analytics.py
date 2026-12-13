@@ -297,7 +297,9 @@ def require_login():
 def _today():
     return datetime.now().date()
 
-
+def _user():
+    """The logged-in username (the before_request check guarantees it exists)."""
+    return session["user"]
 def _error(message, status=400):
     return jsonify({"error": message}), status
 
@@ -313,13 +315,13 @@ def analytics_page():
 
 @analytics_bp.route("/api/analytics/summary")
 def api_summary():
-    return jsonify(summary(store.get_tasks(), store.get_xp_log(), store.get_sessions(),
+        return jsonify(summary(store.get_tasks(_user()), store.get_xp_log(_user()), store.get_sessions(),
                            store.get_study_log(), _today()))
 
 
 @analytics_bp.route("/api/analytics/xp")
 def api_xp():
-    log, today = store.get_xp_log(), _today()
+    log, today = store.get_xp_log(_user()), _today()
     days = resolve_days(request.args.get("range", "30"), [_to_date(e.get("timestamp")) for e in log], today)
     return jsonify(xp_series(log, days, today))
 
@@ -333,12 +335,12 @@ def api_coding():
 
 @analytics_bp.route("/api/analytics/weekly")
 def api_weekly():
-    return jsonify(weekly_progress(store.get_tasks(), store.get_xp_log(), store.get_sessions(), _today()))
+        return jsonify(weekly_progress(store.get_tasks(_user()), store.get_xp_log(_user()), store.get_sessions(), _today()))
 
 
 @analytics_bp.route("/api/analytics/tasks")
 def api_tasks():
-    return jsonify(task_stats(store.get_tasks()))
+    return jsonify(task_stats(store.get_tasks(_user())))
 
 
 @analytics_bp.route("/api/analytics/learning")
@@ -352,8 +354,8 @@ def api_learning():
 @analytics_bp.route("/api/analytics/goals", methods=["GET"])
 def api_goals_get():
     month = request.args.get("month") or _today().strftime("%Y-%m")
-    return jsonify(monthly_goals(store.get_goals(), store.get_tasks(), store.get_xp_log(),
-                                 store.get_sessions(), store.get_study_log(), month))
+    return jsonify(monthly_goals(store.get_goals(), store.get_tasks(_user()), store.get_xp_log(_user()),
+                        store.get_sessions(), store.get_study_log(), month))
 
 
 @analytics_bp.route("/api/analytics/goals", methods=["POST"])
@@ -418,7 +420,7 @@ def api_timer_manual():
 def api_xp_log():
     data = _body()
     try:
-        entry = store.log_xp(data.get("amount"), data.get("source", "manual"))
+                entry = store.log_xp(data.get("amount"), data.get("source", "manual"), username=_user())
     except (ValueError, TypeError):
         return _error("amount must be a number")
     return jsonify(entry), 201

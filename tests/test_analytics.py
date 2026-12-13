@@ -201,12 +201,13 @@ def test_goal_crud_and_validation(client):
 def test_tasks_adapter_handles_different_field_names(client, tmp_path):
     import json
     (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [
-        {"text": "A", "done": True, "completedAt": datetime.now().isoformat()},
-        {"name": "B", "status": "pending"},
+        {"username": "tester", "text": "A", "done": True, "completedAt": datetime.now().isoformat()},
+        {"username": "tester", "name": "B", "status": "pending"},
         "not-a-dict",
     ]}))
     stats = client.get("/api/analytics/tasks").get_json()
     assert stats["values"] == [1, 1]
+    print("SUMMARY:", client.get("/api/analytics/summary").get_json())
     assert client.get("/api/analytics/summary").get_json()["tasks_done_week"] == 1
 
 

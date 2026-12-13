@@ -591,7 +591,7 @@ def echo_complete_task(username, title):
             normalize_user(user)
             award_xp(user, TASK_XP)
             save_users(users)
-            store.log_xp(TASK_XP, source="task")
+            store.log_xp(TASK_XP, source="task", username=username)
             awarded = TASK_XP
 
     # Outside the "if user" block, so this always returns a message.
@@ -809,7 +809,7 @@ def complete_task(index):
             normalize_user(user)
             award_xp(user, TASK_XP)
             save_users(users)
-            store.log_xp(TASK_XP, source="task")
+            store.log_xp(TASK_XP, source="task", username=username)
             awarded = TASK_XP
 
     return jsonify({"message": "Task completed", "awarded": awarded})
@@ -871,7 +871,7 @@ def claim_reward(kind, amount, achievement=None):
         if achievement and achievement not in user["achievements"]:
             user["achievements"].append(achievement)
         save_users(users)
-        store.log_xp(amount, source=kind)
+        store.log_xp(amount, source=kind, username=session["user"])
 
     return jsonify({
         "already_claimed": False,

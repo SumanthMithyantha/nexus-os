@@ -70,19 +70,26 @@ def now_iso():
 # --------------------------------------------------------------------------- #
 # XP log
 # --------------------------------------------------------------------------- #
-def log_xp(amount, source="task", timestamp=None):
+def log_xp(amount, source="task", timestamp=None, username=None):
     """Call this everywhere your dashboard awards XP."""
     amount = int(amount)
-    entry = {"timestamp": timestamp or now_iso(), "amount": amount, "source": str(source)}
+    entry = {
+        "timestamp": timestamp or now_iso(),
+        "amount": amount,
+        "source": str(source),
+        "username": username,
+    }
     with _lock:
         log = _read("xp_log.json", [])
         log.append(entry)
         _write("xp_log.json", log)
     return entry
 
-
-def get_xp_log():
-    return _read("xp_log.json", [])
+def get_xp_log(username=None):
+    log = _read("xp_log.json", [])
+    if username is None:
+        return log
+    return [e for e in log if e.get("username") == username]
 
 
 # --------------------------------------------------------------------------- #
@@ -246,6 +253,7 @@ def _normalize_task(t):
     done = bool(t.get("completed", t.get("done", False))) or status in ("done", "completed", "complete")
     return {
         "title": t.get("title") or t.get("text") or t.get("name") or "Untitled",
+        "username": t.get("username"),
         "completed": done,
         "completed_at": t.get("completed_at") or t.get("completedAt"),
         "created_at": t.get("created_at") or t.get("createdAt"),
@@ -254,13 +262,15 @@ def _normalize_task(t):
     }
 
 
-def get_tasks():
+def get_tasks(username=None):
     """
     ADAPTER: edit this if your tasks live somewhere else (SQLite, another path...).
-    It must return a list of dicts with the keys produced by _normalize_task().
-    Your task system should stamp `completed_at` (ISO string) when a task is completed.
+    Pass username to get only that user's tasks.
     """
     raw = _read(TASKS_FILE, [])
     if isinstance(raw, dict):
         raw = raw.get("tasks", [])
-    return [_normalize_task(t) for t in raw if isinstance(t, dict)]
+    tasks = [_normalize_task(t) for t in raw if isinstance(t, dict)]
+    if username is None:
+        return tasks
+    return [t for t in tasks if t["username"] == username]
