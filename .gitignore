@@ -80,3 +80,4 @@ data/*.json
 data/echo_memory.json
 
 .secret_key
+tasks.json
