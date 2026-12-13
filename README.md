@@ -58,7 +58,7 @@ Requires Python 3.10 or newer.
 ```powershell
 git clone https://github.com/SumanthMithyantha/nexus-os.git
 cd nexus-os
-py -m pip install flask python-dotenv google-genai pytest
+py -m pip install -r requirements.txt
 ```
 
 Create a `.env` file in the project folder:
