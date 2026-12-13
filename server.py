@@ -711,6 +711,8 @@ def echo_complete_study_topic(username, topic):
     if not complete_study_topic(username, topic):
         return "I couldn't find a compatible saved study plan."
 
+    store.log_study(topic)
+
     return f"Great work! '{topic}' has been marked as completed."
 
 
