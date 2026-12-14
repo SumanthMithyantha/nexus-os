@@ -462,30 +462,74 @@ async function loadProjects() {
 
 }
 // ==========================
-// GITHUB PROGRESS
+// GITHUB PROGRESS (live data from /api/github/*)
 // ==========================
 
 async function loadGithub() {
 
-    const response = await fetch("/api/github");
+    const githubInfo = document.getElementById("github-info");
+    if (!githubInfo) return;
 
-    const github = await response.json();
+    try {
 
-    const githubInfo =
-        document.getElementById("github-info");
+        const [profileRes, reposRes, activityRes] = await Promise.all([
+            fetch("/api/github/profile"),
+            fetch("/api/github/repos"),
+            fetch("/api/github/activity")
+        ]);
 
-    githubInfo.innerHTML = `
-        <dl class="stat-list">
-            <div class="stat"><dt>Repositories</dt><dd>${github.repositories}</dd></div>
-            <div class="stat"><dt>Commits</dt><dd>${github.commits}</dd></div>
-            <div class="stat"><dt>Pull requests</dt><dd>${github.pull_requests}</dd></div>
-            <div class="stat"><dt>Followers</dt><dd>${github.followers}</dd></div>
-        </dl>
-        <div class="github-progress">
-            <div class="github-fill" style="width:${github.progress}%"></div>
-        </div>
-        <p class="github-text">Contribution level <strong>${github.progress}%</strong></p>
-    `;
+        const profile = await profileRes.json();
+        const repos = await reposRes.json();
+        const activity = await activityRes.json();
+
+        // Any of the three can come back as {"error": "..."}.
+        const failed = [profile, repos, activity].find(d => d && d.error);
+        if (failed) throw new Error(failed.error);
+
+        const days = activity.days;
+        const most = Math.max(1, ...days.map(d => d.commits));
+
+        const bars = days.map(d => {
+            const height = d.commits === 0 ? 4 : Math.max(10, (d.commits / most) * 100);
+            const label = `${d.date}: ${d.commits} commit${d.commits === 1 ? "" : "s"}`;
+            return `<div class="gh-bar${d.commits === 0 ? " empty" : ""}"
+                         style="height:${height}%" title="${escapeHtml(label)}"></div>`;
+        }).join("");
+
+        const latest = repos[0];
+        const latestHtml = latest ? `
+            <div class="gh-repo">
+                <a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener noreferrer">
+                    ${escapeHtml(latest.name)}
+                </a>
+                <span class="gh-repo-lang">${escapeHtml(latest.language || "")}</span>
+                <p>${escapeHtml(latest.description || "No description yet.")}</p>
+            </div>` : "";
+
+        githubInfo.innerHTML = `
+            <div class="gh-profile">
+                <img class="gh-avatar" src="${escapeHtml(profile.avatar_url)}" alt="" width="40" height="40">
+                <a href="${escapeHtml(profile.profile_url)}" target="_blank" rel="noopener noreferrer">
+                    @${escapeHtml(profile.username)}
+                </a>
+            </div>
+            <dl class="stat-list">
+                <div class="stat"><dt>Repositories</dt><dd>${profile.public_repos}</dd></div>
+                <div class="stat"><dt>Followers</dt><dd>${profile.followers}</dd></div>
+                <div class="stat"><dt>Commits (14 days)</dt><dd>${activity.total}</dd></div>
+            </dl>
+            <div class="gh-chart" role="img" aria-label="Commits per day, last 14 days">${bars}</div>
+            <p class="gh-chart-label">Commits per day, last 14 days</p>
+            ${latestHtml}
+        `;
+
+    } catch (error) {
+
+        console.error("GitHub card error:", error);
+        githubInfo.innerHTML =
+            `<p class="gh-error">${escapeHtml(error.message || "Couldn't load GitHub data.")}</p>`;
+
+    }
 
 }
 // ==========================

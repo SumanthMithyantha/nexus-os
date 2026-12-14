@@ -2,3 +2,4 @@
 python-dotenv==1.2.2
 google-genai==2.17.0
 pytest==9.2.0
+requests==2.34.2

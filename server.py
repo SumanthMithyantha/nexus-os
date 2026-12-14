@@ -43,6 +43,9 @@ from ai.prompts import PROMPTS  # noqa: E402
 from analytics import analytics_bp  # noqa: E402
 import analytics_store as store  # noqa: E402
 
+# Phase 7: live GitHub data.
+from github_routes import github_bp  # noqa: E402
+
 
 # =========================
 # CONFIG
@@ -77,6 +80,7 @@ app.config.update(
 )
 
 app.register_blueprint(analytics_bp)
+app.register_blueprint(github_bp)
 
 
 XP_PER_LEVEL = 100
