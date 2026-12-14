@@ -582,6 +582,62 @@ async function loadWeather() {
     }
 
 }
+
+// ==========================
+// NEWS (live headlines from /api/news/<topic>)
+// ==========================
+
+function timeAgo(isoDate) {
+    if (!isoDate) return "";
+    const minutes = Math.round((Date.now() - new Date(isoDate).getTime()) / 60000);
+    if (isNaN(minutes) || minutes < 0) return "";
+    if (minutes < 60) return `${Math.max(minutes, 1)} min ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours} h ago`;
+    return `${Math.round(hours / 24)} d ago`;
+}
+
+async function loadNews(topic) {
+
+    const list = document.getElementById("news-list");
+    if (!list) return;
+
+    list.innerHTML = `<p class="news-loading">Loading headlines…</p>`;
+
+    try {
+
+        const response = await fetch("/api/news/" + encodeURIComponent(topic));
+        const stories = await response.json();
+
+        if (stories.error) throw new Error(stories.error);
+
+        list.innerHTML = stories.map(story => `
+            <a class="news-item" href="${escapeHtml(story.url)}" target="_blank" rel="noopener noreferrer">
+                <span class="news-title">${escapeHtml(story.title)}</span>
+                <span class="news-meta">${escapeHtml(story.source)} · ${escapeHtml(timeAgo(story.published))}</span>
+            </a>
+        `).join("");
+
+    } catch (error) {
+
+        console.error("News card error:", error);
+        list.innerHTML =
+            `<p class="news-error">${escapeHtml(error.message || "Couldn't load the news.")}</p>`;
+
+    }
+
+}
+
+document.querySelectorAll(".news-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+        document.querySelectorAll(".news-tab").forEach(t => {
+            const active = t === tab;
+            t.classList.toggle("active", active);
+            t.setAttribute("aria-selected", String(active));
+        });
+        loadNews(tab.dataset.topic);
+    });
+});
 // ==========================
 // ECHO CHAT
 // ==========================
@@ -1461,6 +1517,7 @@ loadResources();
 loadProjects();
 loadGithub();
 loadWeather();
+loadNews("tech");
 
 // ==========================
 // CALENDAR

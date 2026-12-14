@@ -633,3 +633,18 @@ body.light-mode .form-error { border-color: oklch(0.58 0.2 25 / 0.4); }
 .wx-day-max { font-weight: 600; }
 .wx-day-min { opacity: .6; }
 .wx-loading, .wx-error { opacity: .8; }
+
+/* News card (Phase 7.3) */
+.news-tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+.news-tab {
+    background: none; color: inherit; cursor: pointer; font: inherit; font-size: 13px;
+    border: 1px solid rgba(127,127,127,.4); border-radius: 999px; padding: 3px 12px;
+}
+.news-tab:hover { background: rgba(127,127,127,.15); }
+.news-tab.active { background: rgba(127,127,127,.25); font-weight: 600; }
+.news-item { display: block; padding: 8px 0; border-top: 1px solid rgba(127,127,127,.25); text-decoration: none; color: inherit; }
+.news-item:first-child { border-top: 0; }
+.news-item:hover .news-title { text-decoration: underline; }
+.news-title { display: block; font-size: 14px; line-height: 1.35; }
+.news-meta { display: block; margin-top: 2px; font-size: 12px; opacity: .65; }
+.news-loading, .news-error { opacity: .8; }
