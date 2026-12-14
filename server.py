@@ -45,7 +45,8 @@ import analytics_store as store  # noqa: E402
 
 # Phase 7: live GitHub data.
 from github_routes import github_bp  # noqa: E402
-
+# Phase 7.2: live weather.
+from weather_routes import weather_bp  # noqa: E402
 
 # =========================
 # CONFIG
@@ -81,7 +82,7 @@ app.config.update(
 
 app.register_blueprint(analytics_bp)
 app.register_blueprint(github_bp)
-
+app.register_blueprint(weather_bp)
 
 XP_PER_LEVEL = 100
 TASK_XP = 20

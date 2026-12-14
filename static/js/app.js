@@ -532,6 +532,56 @@ async function loadGithub() {
     }
 
 }
+
+// ==========================
+// WEATHER (live data from /api/weather)
+// ==========================
+
+async function loadWeather() {
+
+    const weatherInfo = document.getElementById("weather-info");
+    if (!weatherInfo) return;
+
+    try {
+
+        const response = await fetch("/api/weather");
+        const weather = await response.json();
+
+        if (weather.error) throw new Error(weather.error);
+
+        const forecast = weather.forecast.map(day => {
+            const name = new Date(day.date + "T00:00:00")
+                .toLocaleDateString(undefined, { weekday: "short" });
+            return `
+                <div class="wx-day" title="${escapeHtml(day.condition)}">
+                    <span class="wx-day-name">${escapeHtml(name)}</span>
+                    <span class="wx-day-max">${Math.round(day.max)}°</span>
+                    <span class="wx-day-min">${Math.round(day.min)}°</span>
+                </div>`;
+        }).join("");
+
+        weatherInfo.innerHTML = `
+            <div class="wx-now">
+                <span class="wx-temp">${Math.round(weather.temperature)}°C</span>
+                <span class="wx-cond">${escapeHtml(weather.condition)}</span>
+            </div>
+            <p class="wx-city">${escapeHtml(weather.city)}</p>
+            <dl class="stat-list">
+                <div class="stat"><dt>Humidity</dt><dd>${weather.humidity}%</dd></div>
+                <div class="stat"><dt>Wind</dt><dd>${weather.wind} km/h</dd></div>
+            </dl>
+            <div class="wx-forecast">${forecast}</div>
+        `;
+
+    } catch (error) {
+
+        console.error("Weather card error:", error);
+        weatherInfo.innerHTML =
+            `<p class="wx-error">${escapeHtml(error.message || "Couldn't load the weather.")}</p>`;
+
+    }
+
+}
 // ==========================
 // ECHO CHAT
 // ==========================
@@ -1410,6 +1460,7 @@ loadRoadmap();
 loadResources();
 loadProjects();
 loadGithub();
+loadWeather();
 
 // ==========================
 // CALENDAR
