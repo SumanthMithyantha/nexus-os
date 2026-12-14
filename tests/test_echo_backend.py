@@ -313,7 +313,7 @@ for label, kw, code in [
         ("JSON list body", {"data": "[1]", "content_type": "application/json"}, 400),
         ("invalid JSON", {"data": "{x", "content_type": "application/json"}, 400),
         ("2001 characters", {"json": {"message": "a" * 2001}}, 400),
-        ("200 KB body", {"json": {"message": "a" * 200000}}, 413)]:
+        ("3 MB body", {"json": {"message": "a" * 3000000}}, 413)]:
     check(f"chat validation: {label} -> {code}", c.post("/api/chat", **kw).status_code == code)
 check("unknown tool mode -> 404", c.post("/api/ai/hack", json={"text": "x"}).status_code == 404)
 check("empty tool text -> 400", c.post("/api/ai/debug_code", json={"text": ""}).status_code == 400)

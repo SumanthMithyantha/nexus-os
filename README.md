@@ -83,7 +83,8 @@ Set `FLASK_DEBUG=1` for auto-reload while developing (local use only).
 ## Tests
 
 ```powershell
-py -m pytest tests -q
+py -m pytest tests -q              # analytics tests
+py tests/test_echo_backend.py      # ECHO backend checks (Gemini is faked, no API key needed)
 ```
 
 ## Project structure
