@@ -51,6 +51,9 @@ from weather_routes import weather_bp  # noqa: E402
 # Phase 7.3: live news.
 from news_routes import news_bp  # noqa: E402
 
+# Phase 7.4: daily quote.
+from quotes_routes import quotes_bp  # noqa: E402
+
 # =========================
 # CONFIG
 # =========================
@@ -87,6 +90,7 @@ app.register_blueprint(analytics_bp)
 app.register_blueprint(github_bp)
 app.register_blueprint(weather_bp)
 app.register_blueprint(news_bp)
+app.register_blueprint(quotes_bp)
 
 XP_PER_LEVEL = 100
 TASK_XP = 20

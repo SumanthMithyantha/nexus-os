@@ -638,6 +638,43 @@ document.querySelectorAll(".news-tab").forEach(tab => {
         loadNews(tab.dataset.topic);
     });
 });
+
+// ==========================
+// DAILY MOTIVATION (live quote from /api/quote)
+// ==========================
+
+async function loadQuote() {
+
+    const quoteInfo = document.getElementById("quote-info");
+    if (!quoteInfo) return;
+
+    try {
+
+        const response = await fetch("/api/quote");
+        const data = await response.json();
+
+        if (data.error) throw new Error(data.error);
+
+        // ZenQuotes asks apps that use it to credit them.
+        const credit = data.source === "ZenQuotes"
+            ? `<p class="quote-credit">Quotes by <a href="https://zenquotes.io/" target="_blank" rel="noopener noreferrer">ZenQuotes</a></p>`
+            : "";
+
+        quoteInfo.innerHTML = `
+            <blockquote class="quote-text">“${escapeHtml(data.quote)}”</blockquote>
+            <p class="quote-author">— ${escapeHtml(data.author)}</p>
+            ${credit}
+        `;
+
+    } catch (error) {
+
+        console.error("Quote card error:", error);
+        quoteInfo.innerHTML =
+            `<p class="quote-error">${escapeHtml(error.message || "Couldn’t load today’s quote.")}</p>`;
+
+    }
+
+}
 // ==========================
 // ECHO CHAT
 // ==========================
@@ -1518,6 +1555,7 @@ loadProjects();
 loadGithub();
 loadWeather();
 loadNews("tech");
+loadQuote()
 
 // ==========================
 // CALENDAR
