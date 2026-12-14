@@ -8,7 +8,7 @@ An AI-powered developer dashboard and productivity platform. Track tasks, earn X
 
 - **Accounts:** sign up, log in and log out with hashed passwords and session cookies.
 - **Tasks and XP:** add and complete tasks, earn XP, level up, unlock achievements and claim daily rewards.
-- **Developer Hub:** roadmap, projects, GitHub and learning resources.
+- **Developer Hub:** roadmap, projects and learning resources, plus live GitHub, weather, tech news and a daily quote (Phase 7).
 - **ECHO AI:** a chat assistant powered by Google Gemini. It can explain, debug, refactor and generate code, summarize notes, build study plans, and run dashboard commands such as `add task: ...` or `mark Python basics as completed`.
 - **Analytics:** see the section below.
 
@@ -51,6 +51,32 @@ All routes return JSON and need a logged-in session (otherwise `401`).
 | `GET/POST /api/analytics/goals`, `PUT/DELETE /api/analytics/goals/<id>` | Monthly goals |
 | `GET /api/analytics/coding/status`, `POST /api/analytics/coding/start\|stop\|manual` | Coding timer |
 
+## Live data widgets (Phase 7)
+
+Four dashboard cards use public web data. **None of them needs an API key or a signup.** Each one is cached for a few minutes, and if its source is down the card shows a short message while the rest of the dashboard keeps working.
+
+| Card | Source | Cache | Route |
+|---|---|---|---|
+| GitHub | [GitHub REST API](https://docs.github.com/rest) (public data) | 10 min | `GET /api/github/profile`, `/repos`, `/activity` |
+| Weather | [Open-Meteo](https://open-meteo.com/) | 15 min | `GET /api/weather` |
+| News (Tech, AI, Security) | RSS feeds: Hacker News, TechCrunch, BleepingComputer | 15 min | `GET /api/news/<tech\|ai\|security>` |
+| Daily motivation | [ZenQuotes](https://zenquotes.io/), with a local fallback list | 1 day | `GET /api/quote` |
+
+All of these routes need a logged-in session (otherwise `401`). A failing data source returns `502`.
+
+How it is built: each widget has a `*_service.py` file that fetches and caches the data, and a `*_routes.py` file that exposes it as a login-protected Flask blueprint.
+
+Optional settings in `.env`:
+
+```
+GITHUB_USERNAME=your-github-username
+WEATHER_CITY=Mysuru
+WEATHER_LAT=12.29791
+WEATHER_LON=76.63925
+```
+
+To change the weather city, set all three `WEATHER_` values. Open-Meteo's [geocoding search](https://open-meteo.com/en/docs/geocoding-api) gives you the coordinates for any city.
+
 ## Getting started
 
 Requires Python 3.10 or newer.
@@ -68,6 +94,10 @@ GEMINI_API_KEY=your_key_here
 # Optional:
 # GEMINI_MODEL=gemini-3.5-flash-lite
 # SECRET_KEY=a-long-random-string
+# GITHUB_USERNAME=your-github-username
+# WEATHER_CITY=Mysuru
+# WEATHER_LAT=12.29791
+# WEATHER_LON=76.63925
 ```
 
 Start the server:
@@ -83,7 +113,7 @@ Set `FLASK_DEBUG=1` for auto-reload while developing (local use only).
 ## Tests
 
 ```powershell
-py -m pytest tests -q              # analytics tests
+py -m pytest tests -q              # analytics and Phase 7 tests (no internet needed)
 py tests/test_echo_backend.py      # ECHO backend checks (Gemini is faked, no API key needed)
 ```
 
@@ -93,6 +123,14 @@ py tests/test_echo_backend.py      # ECHO backend checks (Gemini is faked, no AP
 server.py            Flask app: pages, auth, tasks, XP, ECHO routes
 analytics.py         Analytics calculations and the /analytics blueprint
 analytics_store.py   JSON storage for XP, coding sessions, goals and study logs
+github_service.py    GitHub data (profile, repositories, commit activity)
+github_routes.py     /api/github/* routes
+weather_service.py   Weather and forecast (Open-Meteo)
+weather_routes.py    /api/weather route
+news_service.py      Tech, AI and security headlines from RSS feeds
+news_routes.py       /api/news/<topic> route
+quotes_service.py    Daily quote (ZenQuotes with a local fallback)
+quotes_routes.py     /api/quote route
 ai/                  ECHO: Gemini client, prompts, command router, memory
 templates/           HTML pages
 static/              CSS and JavaScript
@@ -108,3 +146,5 @@ User accounts, tasks, the secret key and the `data/` logs are stored in local JS
 
 - Storage is JSON files (MongoDB is planned).
 - Coding sessions, goals and the study log are shared across users and are not yet scoped per user.
+- The GitHub card shows public data only. Without a token, GitHub allows 60 requests per hour per IP address, so answers are cached. The contributions calendar is not included.
+- Widget caches live in memory and reset when the server restarts.
