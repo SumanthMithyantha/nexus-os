@@ -77,6 +77,33 @@ WEATHER_LON=76.63925
 
 To change the weather city, set all three `WEATHER_` values. Open-Meteo's [geocoding search](https://open-meteo.com/en/docs/geocoding-api) gives you the coordinates for any city.
 
+## File upload and analysis (Phase 8)
+
+ECHO can read files you upload and work with them. Click the folder icon in the ECHO chat box and choose a file. **Files are read in memory and never saved to disk**, and nothing new needs to be set up in `.env`.
+
+| File type | What ECHO does |
+|---|---|
+| `.py` `.js` `.html` `.css` `.json` | Explains the code |
+| `.txt` `.md` `.csv` | Summarizes the notes |
+| `.pdf` | Summarizes the text (first 50 pages) |
+
+| Route | What it does |
+|---|---|
+| `POST /api/read-file` | Returns the text of an uploaded file |
+| `POST /api/files/analyze` | Reads a file and has ECHO `summarize` or `explain` it (explain works on code files only) |
+
+Both routes need a logged-in session (otherwise `401`). Bad files get a short `400` message: unsupported type, empty file, not UTF-8 text, a renamed fake PDF, a password-protected PDF, or a scanned PDF with no text. Files longer than ECHO's input limit are cut to fit, and the dashboard shows a notice when that happens.
+
+How it is built: `file_service.py` reads and checks the upload (text decoding and PDF extraction with [pypdf](https://pypdf.readthedocs.io/)), and `server.py` sends the text to ECHO's existing summarize and explain tools.
+
+Run the Phase 8 tests (they use a fake AI, so no Gemini key is needed):
+
+```
+py -m pytest tests/test_phase8.py -v
+```
+
+
+
 ## Getting started
 
 Requires Python 3.10 or newer.

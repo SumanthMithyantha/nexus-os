@@ -19,7 +19,6 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
-from werkzeug.utils import secure_filename
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -38,6 +37,9 @@ from ai.memory import (  # noqa: E402
     get_latest_study_progress,
 )
 from ai.prompts import PROMPTS  # noqa: E402
+
+# Phase 8: file reading (text files now, PDFs next).
+from file_service import FileReadError, read_upload  # noqa: E402
 
 # Phase 6: analytics blueprint and storage (XP log, coding sessions, goals).
 from analytics import analytics_bp  # noqa: E402
@@ -106,8 +108,8 @@ MAX_CHAT_LENGTH = 2000
 MAX_TOPIC_LENGTH = 100
 MAX_LABEL_LENGTH = 200
 
-# Text files ECHO can read through /api/read-file.
-ALLOWED_FILE_EXTENSIONS = {".txt", ".md", ".py", ".html", ".css", ".js", ".json", ".csv"}
+# Files ECHO can explain as code (PDFs and plain notes can only be summarized).
+CODE_EXTENSIONS = {".py", ".js", ".html", ".css", ".json"}
 
 # Control characters except tab, newline and carriage return (code needs those).
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -428,43 +430,57 @@ def read_file():
     The file is read in memory and never saved to disk.
     Returns: {"filename": "...", "content": "...", "truncated": false}
     """
-    upload = request.files.get("file")
+    try:
+        result = read_upload(request.files.get("file"), MAX_INPUT_CHARS)
+    except FileReadError as error:
+        return jsonify({"error": str(error)}), 400
 
-    if upload is None or not upload.filename:
-        return jsonify({"error": "Choose a file to read."}), 400
+    return jsonify(result)
 
-    filename = secure_filename(upload.filename)
-    extension = Path(filename).suffix.lower()
 
-    if extension not in ALLOWED_FILE_EXTENSIONS:
-        allowed = ", ".join(sorted(ALLOWED_FILE_EXTENSIONS))
-        return jsonify({"error": f"Unsupported file type. Allowed: {allowed}."}), 400
+@app.route("/api/files/analyze", methods=["POST"])
+@api_login_required
+def analyze_file():
+    """
+    Upload a file and have ECHO summarize or explain it.
 
-    raw = upload.read()
+    Send multipart/form-data with:
+      file   - the file (text, code or PDF)
+      action - "summarize" or "explain" (explain works on code files only)
+    Returns: {"filename": "...", "action": "...", "truncated": false, "response": "..."}
+    """
+    action = request.form.get("action", "summarize")
 
-    # A NUL byte means this is a binary file, not text.
-    if b"\x00" in raw:
-        return jsonify({"error": "That doesn't look like a text file."}), 400
+    if action == "summarize":
+        mode, verb = "summarize_notes", "Summarize"
+    elif action == "explain":
+        mode, verb = "explain_code", "Explain"
+    else:
+        return jsonify({"error": "Action must be 'summarize' or 'explain'."}), 400
 
     try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return jsonify({"error": "The file must be UTF-8 text."}), 400
+        result = read_upload(request.files.get("file"), MAX_INPUT_CHARS)
+    except FileReadError as error:
+        return jsonify({"error": str(error)}), 400
 
-    text = CONTROL_CHARS_RE.sub("", text).strip()
+    if action == "explain" and Path(result["filename"]).suffix.lower() not in CODE_EXTENSIONS:
+        return jsonify({"error": "Explain works on code files. Try Summarize for this file."}), 400
 
-    if not text:
-        return jsonify({"error": "That file is empty."}), 400
+    outcome = run_feature(
+        mode,
+        result["content"],
+        username=session["user"],
+        label=f"{verb} file: {result['filename']}"[:MAX_LABEL_LENGTH],
+    )
 
-    # Keep the result within what the AI tools accept.
-    truncated = len(text) > MAX_INPUT_CHARS
-    if truncated:
-        text = text[:MAX_INPUT_CHARS]
+    if not outcome["ok"]:
+        return jsonify({"error": outcome["error"]}), 400
 
     return jsonify({
-        "filename": filename,
-        "content": text,
-        "truncated": truncated,
+        "filename": result["filename"],
+        "action": action,
+        "truncated": result["truncated"],
+        "response": outcome["result"],
     })
 
 

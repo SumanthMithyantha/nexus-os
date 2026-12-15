@@ -1185,13 +1185,110 @@ let echoBusy = false;
 
 
 // ==========================
-// ECHO FILE UPLOAD
+// ECHO FILE UPLOAD (Phase 8)
 // ==========================
 
 const fileInput = document.getElementById("echo-file");
 const fileBtn = document.getElementById("file-btn");
 
+// Code files are explained; notes and PDFs are summarized.
+// Keep in sync with CODE_EXTENSIONS in server.py.
+const ECHO_CODE_EXTENSIONS = ["py", "js", "html", "css", "json"];
+
+// sendMessage() checks this flag, so keep the declaration.
 let echoFileBusy = false;
+
+async function analyzeFile(file) {
+
+    const extension = file.name.split(".").pop().toLowerCase();
+    const action = ECHO_CODE_EXTENSIONS.includes(extension) ? "explain" : "summarize";
+    const verb = action === "explain" ? "Explain" : "Summarize";
+
+    echoBusy = true;
+    echoFileBusy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    if (fileBtn) fileBtn.disabled = true;
+
+    let typing = null;
+
+    try {
+
+        addMessage(`${verb} file: ${file.name}`, "user");
+
+        typing = document.createElement("div");
+        typing.className = "echo-message typing";
+        typing.setAttribute("aria-label", "ECHO is typing");
+        typing.innerHTML = "<span></span><span></span><span></span>";
+        chatMessages.appendChild(typing);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("action", action);
+
+        let ok = false;
+        let text = "";
+        let truncated = false;
+
+        try {
+
+            const response = await fetch("/api/files/analyze", {
+                method: "POST",
+                body: formData
+            });
+
+            let data = {};
+
+            try {
+                data = await response.json();
+            } catch (error) {
+                // Not JSON (for example a server error page).
+            }
+
+            if (response.ok && data.response) {
+                ok = true;
+                text = data.response;
+                truncated = Boolean(data.truncated);
+            } else {
+                text = data.error || `Something went wrong (${response.status}). Try again.`;
+            }
+
+        } catch (error) {
+
+            console.error("File analyze error:", error);
+            text = "I couldn’t reach the server. Check your connection and try again.";
+
+        }
+
+        typing.remove();
+        typing = null;
+
+        addMessage(text, "echo");
+
+        if (ok) {
+
+            if (truncated) {
+                showToast("Only the first part of this file was analyzed. It is longer than ECHO’s limit.", "info");
+            }
+
+            chatHistory.push({ sender: "user", message: `${verb} file: ${file.name}` });
+            chatHistory.push({ sender: "echo", message: text });
+            saveChatHistory();
+
+        }
+
+    } finally {
+
+        if (typing) typing.remove();
+
+        echoBusy = false;
+        echoFileBusy = false;
+        if (sendBtn) sendBtn.disabled = false;
+        if (fileBtn) fileBtn.disabled = false;
+
+    }
+
+}
 
 if (fileBtn && fileInput) {
 
@@ -1201,61 +1298,14 @@ if (fileBtn && fileInput) {
         }
     });
 
-    fileInput.addEventListener("change", async () => {
+    fileInput.addEventListener("change", () => {
 
         const file = fileInput.files[0];
+        fileInput.value = "";   // lets you pick the same file again later
+
         if (!file || echoBusy || echoFileBusy) return;
 
-        echoFileBusy = true;
-        fileBtn.disabled = true;
-
-        try {
-
-            const formData = new FormData();
-            formData.append("file", file);
-
-            const response = await fetch("/api/read-file", {
-                method: "POST",
-                body: formData
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.error || "Could not read file.");
-            }
-
-            const extension = file.name.split(".").pop().toLowerCase();
-
-            const codeExtensions = ["py", "html", "css", "js"];
-
-            const command = codeExtensions.includes(extension)
-                ? "/explain "
-                : "/summarize ";
-
-            const label = `Read file: ${data.filename}`;
-
-            if (data.truncated) {
-                showToast("File was shortened to fit ECHO's input limit.", "info");
-            }
-
-            // Release upload lock before sending to ECHO.
-            echoFileBusy = false;
-            fileBtn.disabled = false;
-
-            sendMessage(command + data.content, label);
-
-        } catch (error) {
-
-            showToast(error.message, "error");
-
-        } finally {
-
-            echoFileBusy = false;
-            fileBtn.disabled = false;
-            fileInput.value = "";
-
-        }
+        analyzeFile(file);
 
     });
 
