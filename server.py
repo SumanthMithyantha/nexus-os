@@ -311,7 +311,16 @@ def handle_too_large(error):
 def home():
     if "user" not in session:
         return redirect("/login")
-    return render_template("index.html", username=session["user"])
+    return render_template("index.html", **page_context(session["user"]))
+
+
+@app.route("/settings")
+def settings_page():
+    if "user" not in session:
+        return redirect("/login")
+    return render_template("settings.html", **page_context(session["user"]))
+    
+
 
 
 @app.route("/login", methods=["GET"])
@@ -408,10 +417,14 @@ def ai_chat():
         # data.response still shows the problem to the user.
         return jsonify({"error": error, "response": error}), 400
 
+    user = find_user(load_users(), session["user"])
+    style = user_settings(user)["ai"] if user else None
+
     response = get_ai_response(
         session["user"],
         message,
         task_actions=TASK_ACTIONS,
+        style=style,
     )
 
     if response == AI_UNAVAILABLE_MESSAGE:
@@ -933,6 +946,158 @@ def habit_reward():
 @api_login_required
 def goals_reward():
     return claim_reward("goals", GOALS_XP)
+
+
+# =========================
+# SETTINGS (Phase 10)
+# =========================
+
+ACCENT_COLORS = ("cyan", "purple", "green", "orange", "pink", "blue")
+
+# One place that describes every setting: its type, limits and default.
+SETTINGS_SCHEMA = {
+    "profile": {
+        "display_name": {"type": "text", "max": 40, "default": ""},
+        "bio": {"type": "text", "max": 160, "default": ""},
+    },
+    "appearance": {
+        "theme": {"type": "choice", "choices": ("dark", "light"), "default": "dark"},
+        "accent": {"type": "choice", "choices": ACCENT_COLORS, "default": "blue"},
+    },
+    "notifications": {
+        "task_reminders": {"type": "bool", "default": True},
+        "reward_alerts": {"type": "bool", "default": True},
+        "sound": {"type": "bool", "default": False},
+    },
+    "ai": {
+        "tone": {"type": "choice", "choices": ("friendly", "professional", "concise"), "default": "friendly"},
+        "response_length": {"type": "choice", "choices": ("short", "balanced", "detailed"), "default": "balanced"},
+    },
+    "privacy": {
+        "save_chat_history": {"type": "bool", "default": True},
+    },
+}
+
+
+def default_settings():
+    return {
+        section: {key: rule["default"] for key, rule in fields.items()}
+        for section, fields in SETTINGS_SCHEMA.items()
+    }
+
+
+def validate_setting(section, key, value):
+    """Check one value against the schema. Returns (clean_value, None) or (None, error)."""
+    rule = SETTINGS_SCHEMA[section][key]
+    kind = rule["type"]
+
+    if kind == "bool":
+        if isinstance(value, bool):
+            return value, None
+        return None, f"{key} must be true or false."
+
+    if kind == "choice":
+        if value in rule["choices"]:
+            return value, None
+        return None, f"{key} must be one of: {', '.join(rule['choices'])}."
+
+    if kind == "text":
+        if not isinstance(value, str):
+            return None, f"{key} must be text."
+        text = CONTROL_CHARS_RE.sub("", value).strip()
+        if len(text) > rule["max"]:
+            return None, f"{key} is too long (max {rule['max']} characters)."
+        return text, None
+
+    return None, f"{key} has an unknown type."
+
+
+def user_settings(user):
+    """The user's saved settings laid over the defaults. Bad saved values are ignored."""
+    result = default_settings()
+    stored = user.get("settings")
+    if not isinstance(stored, dict):
+        return result
+
+    for section, fields in result.items():
+        saved = stored.get(section)
+        if not isinstance(saved, dict):
+            continue
+        for key in fields:
+            if key in saved:
+                value, error = validate_setting(section, key, saved[key])
+                if error is None:
+                    fields[key] = value
+    return result
+
+
+def display_name_for(username):
+    """The name to show in the UI: the saved display name, else the username."""
+    user = find_user(load_users(), username)
+    if user is None:
+        return username
+    return user_settings(user)["profile"]["display_name"] or username
+
+def page_context(username):
+    """What every logged-in page needs: who the user is and how to dress the page."""
+    user = find_user(load_users(), username)
+    settings = user_settings(user) if user else default_settings()
+    return {
+        "username": username,
+        "display_name": settings["profile"]["display_name"] or username,
+        "theme": settings["appearance"]["theme"],
+        "accent": settings["appearance"]["accent"],
+        "notifications": settings["notifications"],
+    }
+
+@app.route("/api/settings", methods=["GET"])
+@api_login_required
+def get_settings():
+    user = find_user(load_users(), session["user"])
+    if user is None:
+        session.clear()
+        return jsonify({"error": "Unauthorized"}), 401
+    return jsonify(user_settings(user))
+
+
+@app.route("/api/settings", methods=["PUT"])
+@api_login_required
+def update_settings():
+    """
+    Partial update. Send only what changed, e.g.
+    {"appearance": {"theme": "light"}, "profile": {"display_name": "Sumantha"}}
+    """
+    data = json_body()
+    if not data:
+        return jsonify({"error": "Send a JSON object of settings to change."}), 400
+
+    # Validate everything first, so a bad value saves nothing.
+    changes = {}
+    for section, values in data.items():
+        if section not in SETTINGS_SCHEMA or not isinstance(values, dict):
+            return jsonify({"error": f"Unknown settings section: {section}"}), 400
+        for key, value in values.items():
+            if key not in SETTINGS_SCHEMA[section]:
+                return jsonify({"error": f"Unknown setting: {section}.{key}"}), 400
+            clean, error = validate_setting(section, key, value)
+            if error:
+                return jsonify({"error": error}), 400
+            changes.setdefault(section, {})[key] = clean
+
+    with _lock:
+        users = load_users()
+        user = find_user(users, session["user"])
+        if user is None:
+            session.clear()
+            return jsonify({"error": "Unauthorized"}), 401
+
+        settings = user_settings(user)
+        for section, values in changes.items():
+            settings[section].update(values)
+        user["settings"] = settings
+        save_users(users)
+
+    return jsonify(settings)
 
 
 # =========================

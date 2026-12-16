@@ -1,4 +1,39 @@
 // ==========================
+// NOTIFICATION SETTINGS (Phase 10.5)
+// ==========================
+
+const notify = (() => {
+    const defaults = { task_reminders: true, reward_alerts: true, sound: false };
+    try {
+        return { ...defaults, ...JSON.parse(document.body.dataset.notify || "{}") };
+    } catch (e) {
+        return defaults;
+    }
+})();
+
+let audioCtx = null;
+
+// A short, soft chime made in the browser (no audio file needed).
+function playChime() {
+    try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = audioCtx || new Ctx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const now = audioCtx.currentTime;
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    } catch (e) {}
+}
+// ==========================
 // SESSION + STORAGE HELPERS
 // ==========================
 
@@ -82,6 +117,8 @@ function escapeHtml(value) {
 }
 
 function showToast(message, type = "info") {
+    if (type === "reward" && !notify.reward_alerts) return;
+    if (type === "reward" && notify.sound) playChime();
     if (!message) return;
     const region = document.getElementById("toast-region");
     if (!region) return;
@@ -127,6 +164,18 @@ if (themeToggle) {
         const light = document.body.classList.toggle("light-mode");
         themeToggle.setAttribute("aria-pressed", String(light));
         try { localStorage.setItem("nexus-theme", light ? "light" : "dark"); } catch (e) {}
+        if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+        const light = document.body.classList.toggle("light-mode");
+        themeToggle.setAttribute("aria-pressed", String(light));
+        try { localStorage.setItem("nexus-theme", light ? "light" : "dark"); } catch (e) {}
+        fetch("/api/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ appearance: { theme: light ? "light" : "dark" } }),
+        }).catch(() => {});
+    });
+}
     });
 }
 
@@ -2287,4 +2336,24 @@ if (searchInput) {
     }, { passive: true });
     window.addEventListener("resize", update);
     update();
+})();
+
+// ==========================
+// TASK REMINDER (Phase 10.5)
+// One gentle reminder per browser session, only if the user wants it.
+// ==========================
+
+(async function taskReminder() {
+    if (!notify.task_reminders) return;
+    try {
+        if (sessionStorage.getItem("nexus-reminded")) return;
+        const res = await fetch("/api/tasks");
+        if (!res.ok) return;
+        const tasks = await res.json();
+        const open = tasks.filter((task) => !task.completed).length;
+        sessionStorage.setItem("nexus-reminded", "1");
+        if (open > 0) {
+            showToast("You have " + open + " open task" + (open === 1 ? "" : "s") + ".", "info");
+        }
+    } catch (e) {}
 })();

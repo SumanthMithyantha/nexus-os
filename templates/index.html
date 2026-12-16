@@ -10,9 +10,10 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@400..650&family=Geist+Mono:wght@400..500&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/developer.css') }}">
+    <link rel="stylesheet" href="{{ url_for("static", filename="css/accent.css") }}">
 </head>
-<body data-user="{{ username }}">
-    <script>try{if(localStorage.getItem("nexus-theme")==="light")document.body.classList.add("light-mode")}catch(e){}</script>
+<body data-user="{{ username }}" data-accent="{{ accent }}" data-notify='{{ notifications|tojson }}' class="{{ "light-mode" if theme == "light" else "" }}">
+    <script>try{localStorage.setItem("nexus-theme","{{ theme }}")}catch(e){}</script>
     {% include "_icons.html" %}
 
     <div class="dashboard-container">
@@ -30,13 +31,14 @@
                     <li><a href="#tasks" class="nav-link" data-target="tasks"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks</a></li>
                     <li><a href="#developer" class="nav-link" data-target="developer"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Developer Hub</a></li>
                     <li><a href="#echo" class="nav-link" data-target="echo"><svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>ECHO AI</a></li>
+                    <li><a href="/settings" class="nav-link"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>Settings</a></li>
                 </ul>
             </nav>
 
             <div class="sidebar-user">
-                <div class="profile-box" aria-hidden="true">{{ (username or "D")[0]|upper }}</div>
+                <div class="profile-box" aria-hidden="true">{{ (display_name or "D")[0]|upper }}</div>
                 <div>
-                    <div class="sidebar-user-name">{{ username }}</div>
+                    <div class="sidebar-user-name">{{ display_name }}</div>
                     <div class="sidebar-user-role">Developer</div>
                 </div>
             </div>
@@ -66,7 +68,7 @@
             <section class="hero">
                 <div class="welcome-section">
                     <p class="welcome-date" id="today-label"></p>
-                    <h1>Welcome back, {{ username }}</h1>
+                    <h1>Welcome back, {{ display_name }}</h1>
                     <p>Your workspace is ready. Pick up where you left off.</p>
                 </div>
 

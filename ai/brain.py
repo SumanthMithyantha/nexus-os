@@ -166,7 +166,33 @@ def detect_preference(username, user_message):
         )
 
 
-def get_ai_response(username, user_message, task_actions=None):
+# User-chosen response style (Settings > ECHO AI). Keys match server.py's settings schema.
+TONES = {
+    "friendly": "TONE: Warm, encouraging and conversational. A little light humour is fine.",
+    "professional": "TONE: Polished and professional. Neutral and precise, with no jokes or slang.",
+    "concise": "TONE: Brief and to the point. No small talk and no filler.",
+}
+
+LENGTHS = {
+    "short": "LENGTH: Keep answers short, usually one to four sentences or a few bullets. Expand only if the user asks for more or the task needs code.",
+    "balanced": "LENGTH: Match the length to the question: brief for simple questions, fuller for complex ones.",
+    "detailed": "LENGTH: Give thorough answers with explanations, examples and edge cases.",
+}
+
+
+def style_instructions(style):
+    """Turn the user's saved tone and length choices into prompt text (safe defaults)."""
+    style = style or {}
+    tone = TONES.get(style.get("tone"), TONES["friendly"])
+    length = LENGTHS.get(style.get("response_length"), LENGTHS["balanced"])
+    return (
+        "RESPONSE STYLE (chosen by the user in Settings, so follow it):\n"
+        f"- {tone}\n"
+        f"- {length}\n"
+        "- If the user's message asks for a different length or tone, follow the message."
+    )
+
+def get_ai_response(username, user_message, task_actions=None, style=None):
     """
     Process a user's message using ECHO's personality and memory.
     """
@@ -246,6 +272,7 @@ def get_ai_response(username, user_message, task_actions=None):
     # Pick a task mode, if the message fits one.
     mode = detect_mode(user_message)
     mode_text = MODES[mode] if mode else ""
+    style_text = style_instructions(style)
 
     # Add ECHO's personality and memory to system instructions.
     prompt = f"""
@@ -263,6 +290,8 @@ SAVED STUDY PLANS:
 {study_plans_text if study_plans_text else "No saved study plans yet."}
 
 {mode_text}
+
+{style_text}
 
 INSTRUCTIONS:
 - Use saved preferences when relevant.
