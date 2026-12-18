@@ -263,3 +263,15 @@ def clear_history(username):
         user_memory["history"] = []
 
         save_memory(memory)
+
+
+def set_history(username, history):
+    """Replace a user's conversation history (used to undo saving when chat history is off)."""
+
+    with _lock:
+        memory = load_memory()
+        user_memory = get_user_memory(memory, username)
+
+        user_memory["history"] = history[-MAX_HISTORY:]
+
+        save_memory(memory)

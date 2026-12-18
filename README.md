@@ -11,6 +11,7 @@ An AI-powered developer dashboard and productivity platform. Track tasks, earn X
 - **Developer Hub:** roadmap, projects and learning resources, plus live GitHub, weather, tech news and a daily quote (Phase 7).
 - **ECHO AI:** a chat assistant powered by Google Gemini. It can explain, debug, refactor and generate code, summarize notes, build study plans, and run dashboard commands such as `add task: ...` or `mark Python basics as completed`.
 - **Analytics:** see the section below.
+- **Settings:** profile, theme, accent color, notification, ECHO and privacy settings, saved per user (Phase 10).
 
 ## Analytics (Phase 6)
 
@@ -102,7 +103,49 @@ Run the Phase 8 tests (they use a fake AI, so no Gemini key is needed):
 py -m pytest tests/test_phase8.py -v
 ```
 
+## Settings (Phase 10)
 
+Open `/settings` after logging in (the gear icon in the sidebar). Every change saves as soon as you make it, and each user has their own settings, stored under `"settings"` in their entry in `users.json`. A user with no saved settings gets the defaults below.
+
+| Card | Setting | Options (default first) |
+|---|---|---|
+| User Profile | Display name, bio | Up to 40 and 160 characters. An empty display name falls back to your username. |
+| Theme | Theme | `dark`, `light` |
+| Accent Color | Accent | `blue`, `cyan`, `purple`, `green`, `orange`, `pink` |
+| Notifications | Task reminders, reward alerts, sound | on, on, off |
+| ECHO AI | Tone, response length | `friendly`, `professional`, `concise`; `balanced`, `short`, `detailed` |
+| Privacy | Save chat history | on |
+
+### What each setting does
+
+- **Profile:** the display name replaces your username in the sidebar and the "Welcome back" banner. Your login username never changes.
+- **Theme and accent:** applied by the server when a page loads, so your choice follows you to any browser. The sun/moon button on the dashboard saves the same setting.
+- **Notifications:** reward alerts control the XP and level-up pop-ups, sound plays a short chime with them, and task reminders show one "You have N open tasks" message per browser tab. These are in-page alerts, not browser push notifications.
+- **ECHO AI:** tone and response length are added to ECHO's instructions in the chat. If a message asks for a different length or tone, the message wins. The one-shot tools (`/explain`, `/debug` and so on) do not use these settings yet.
+- **Privacy:** with **Save chat history** off, ECHO still replies, but the conversation is put back exactly as it was after each chat message, tool call or file analysis, so nothing new is kept. Preferences, learning progress and study plans are still saved. **Clear chat history** empties the saved conversation, and **Download my data** gives you a JSON file of your account, settings, tasks and ECHO data (never your password).
+
+### Settings API
+
+All routes need a logged-in session (otherwise `401`).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/settings` | Your settings, with defaults filled in |
+| `PUT /api/settings` | Partial update, for example `{"appearance": {"theme": "light"}}`. Unknown or invalid values return `400` and nothing is saved. |
+| `GET /api/export` | Download `nexus-os-data.json` |
+| `POST /api/chat/clear` | Clear the saved ECHO conversation |
+
+### How it is built
+
+- `server.py` holds `SETTINGS_SCHEMA` (every setting, its type, limits and default), the settings routes, and `page_context()`, which gives each page the username, display name, theme, accent and notification settings.
+- Files: `templates/settings.html`, `static/css/settings.css`, `static/css/accent.css`, `static/js/settings.js`.
+- `ai/brain.py` turns tone and length into prompt text, and `ai/memory.py` has `set_history` for the privacy switch.
+
+Run the Phase 10 tests (they use fake users and fake ECHO memory, so your real data is never touched):
+
+```
+py -m pytest tests/test_phase10.py -v
+```
 
 ## Getting started
 
@@ -140,16 +183,19 @@ Set `FLASK_DEBUG=1` for auto-reload while developing (local use only).
 ## Tests
 
 ```powershell
-py -m pytest tests -q              # analytics and Phase 7 tests (no internet needed)
+py -m pytest                       # all automated tests: analytics, Phases 7, 8 and 10 (no internet needed)
 py tests/test_echo_backend.py      # ECHO backend checks (Gemini is faked, no API key needed)
 ```
+
+`pytest.ini` limits pytest to the `tests/` folder. `tests/test_echo_backend.py` is a standalone script, not a pytest file, so run it directly.
 
 ## Project structure
 
 ```
-server.py            Flask app: pages, auth, tasks, XP, ECHO routes
+server.py            Flask app: pages, auth, tasks, XP, settings, ECHO routes
 analytics.py         Analytics calculations and the /analytics blueprint
 analytics_store.py   JSON storage for XP, coding sessions, goals and study logs
+file_service.py      Reads uploaded text and PDF files for ECHO
 github_service.py    GitHub data (profile, repositories, commit activity)
 github_routes.py     /api/github/* routes
 weather_service.py   Weather and forecast (Open-Meteo)
@@ -158,8 +204,9 @@ news_service.py      Tech, AI and security headlines from RSS feeds
 news_routes.py       /api/news/<topic> route
 quotes_service.py    Daily quote (ZenQuotes with a local fallback)
 quotes_routes.py     /api/quote route
+pytest.ini           Limits pytest to the tests/ folder
 ai/                  ECHO: Gemini client, prompts, command router, memory
-templates/           HTML pages
+templates/           HTML pages (dashboard, analytics, settings, login, signup)
 static/              CSS and JavaScript
 tests/               Automated tests
 data/                Generated analytics data (not committed)
@@ -167,7 +214,7 @@ data/                Generated analytics data (not committed)
 
 ## Data and privacy
 
-User accounts, tasks, the secret key and the `data/` logs are stored in local JSON files that are listed in `.gitignore` and never committed.
+User accounts, settings, tasks, the secret key and the `data/` logs are stored in local JSON files that are listed in `.gitignore` and never committed. In the app, **Settings > Privacy** lets each user stop saving new chats, clear their saved ECHO conversation, and download their own data.
 
 ## Known limitations
 
@@ -175,3 +222,5 @@ User accounts, tasks, the secret key and the `data/` logs are stored in local JS
 - Coding sessions, goals and the study log are shared across users and are not yet scoped per user.
 - The GitHub card shows public data only. Without a token, GitHub allows 60 requests per hour per IP address, so answers are cached. The contributions calendar is not included.
 - Widget caches live in memory and reset when the server restarts.
+- ECHO's tone and response-length settings apply to the chat only, not yet to the one-shot tools or file analysis.
+- Notifications are in-page messages and a short chime, not browser push notifications.

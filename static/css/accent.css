@@ -1,0 +1,16 @@
+/* Accent colors (Phase 10.4). Loaded after style.css; changes only the accent variables.
+   Dark mode first, then light mode (light mode also restores its own --on-accent). */
+
+body[data-accent="blue"]   { --accent: oklch(0.76 0.12 265); --accent-hover: oklch(0.81 0.11 265); --accent-soft: oklch(0.76 0.12 265 / 0.15); --on-accent: oklch(0.17 0.03 265); }
+body[data-accent="cyan"]   { --accent: oklch(0.76 0.12 205); --accent-hover: oklch(0.81 0.11 205); --accent-soft: oklch(0.76 0.12 205 / 0.15); --on-accent: oklch(0.17 0.03 205); }
+body[data-accent="purple"] { --accent: oklch(0.76 0.12 305); --accent-hover: oklch(0.81 0.11 305); --accent-soft: oklch(0.76 0.12 305 / 0.15); --on-accent: oklch(0.17 0.03 305); }
+body[data-accent="green"]  { --accent: oklch(0.76 0.12 155); --accent-hover: oklch(0.81 0.11 155); --accent-soft: oklch(0.76 0.12 155 / 0.15); --on-accent: oklch(0.17 0.03 155); }
+body[data-accent="orange"] { --accent: oklch(0.76 0.12 55);  --accent-hover: oklch(0.81 0.11 55);  --accent-soft: oklch(0.76 0.12 55 / 0.15);  --on-accent: oklch(0.17 0.03 55); }
+body[data-accent="pink"]   { --accent: oklch(0.76 0.12 350); --accent-hover: oklch(0.81 0.11 350); --accent-soft: oklch(0.76 0.12 350 / 0.15); --on-accent: oklch(0.17 0.03 350); }
+
+body.light-mode[data-accent="blue"]   { --accent: oklch(0.52 0.19 265); --accent-hover: oklch(0.47 0.19 265); --accent-soft: oklch(0.52 0.19 265 / 0.1); --on-accent: oklch(0.99 0 0); }
+body.light-mode[data-accent="cyan"]   { --accent: oklch(0.52 0.12 205); --accent-hover: oklch(0.47 0.12 205); --accent-soft: oklch(0.52 0.12 205 / 0.1); --on-accent: oklch(0.99 0 0); }
+body.light-mode[data-accent="purple"] { --accent: oklch(0.52 0.20 305); --accent-hover: oklch(0.47 0.20 305); --accent-soft: oklch(0.52 0.20 305 / 0.1); --on-accent: oklch(0.99 0 0); }
+body.light-mode[data-accent="green"]  { --accent: oklch(0.52 0.13 155); --accent-hover: oklch(0.47 0.13 155); --accent-soft: oklch(0.52 0.13 155 / 0.1); --on-accent: oklch(0.99 0 0); }
+body.light-mode[data-accent="orange"] { --accent: oklch(0.56 0.15 55);  --accent-hover: oklch(0.51 0.15 55);  --accent-soft: oklch(0.56 0.15 55 / 0.1);  --on-accent: oklch(0.99 0 0); }
+body.light-mode[data-accent="pink"]   { --accent: oklch(0.52 0.19 350); --accent-hover: oklch(0.47 0.19 350); --accent-soft: oklch(0.52 0.19 350 / 0.1); --on-accent: oklch(0.99 0 0); }

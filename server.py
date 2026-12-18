@@ -31,6 +31,10 @@ from ai.brain import AI_UNAVAILABLE_MESSAGE, get_ai_response  # noqa: E402
 from ai.features import MAX_INPUT_CHARS, run_feature  # noqa: E402
 from ai.memory import (  # noqa: E402
     clear_history,
+    set_history,
+    get_preferences,
+    get_learning_progress,
+    get_study_plans,
     get_history,
     complete_study_day,
     complete_study_topic,
@@ -247,6 +251,21 @@ def api_login_required(view):
 # INPUT VALIDATION (ECHO)
 # =========================
 
+def respect_chat_privacy(view):
+    """If the user turned off "Save chat history", put their saved chat back as it was after the request."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        username = session["user"]
+        user = find_user(load_users(), username)
+        keep = user is None or user_settings(user)["privacy"]["save_chat_history"]
+        before = None if keep else list(get_history(username))
+        try:
+            return view(*args, **kwargs)
+        finally:
+            if before is not None:
+                set_history(username, before)
+    return wrapper
+
 def json_body():
     """The request's JSON as a dict. Anything else (list, string, bad JSON) becomes {}."""
     data = request.get_json(silent=True)
@@ -408,6 +427,7 @@ def logout():
 
 @app.route("/api/chat", methods=["POST"])
 @api_login_required
+@respect_chat_privacy
 def ai_chat():
     data = json_body()
 
@@ -453,6 +473,7 @@ def read_file():
 
 @app.route("/api/files/analyze", methods=["POST"])
 @api_login_required
+@respect_chat_privacy
 def analyze_file():
     """
     Upload a file and have ECHO summarize or explain it.
@@ -528,6 +549,7 @@ def clear_ai_chat():
 
 @app.route("/api/ai/<mode>", methods=["POST"])
 @api_login_required
+@respect_chat_privacy
 def ai_feature(mode):
     """
     One-shot AI tools. Valid modes: explain_code, debug_code, refactor_code,
@@ -1103,6 +1125,35 @@ def update_settings():
 # =========================
 # READ-ONLY DASHBOARD DATA
 # =========================
+
+@app.route("/api/export", methods=["GET"])
+@api_login_required
+def export_my_data():
+    """Everything NEXUS OS stores about the signed-in user, as a downloadable JSON file."""
+    username = session["user"]
+    user = find_user(load_users(), username)
+    if user is None:
+        session.clear()
+        return jsonify({"error": "Unauthorized"}), 401
+
+    account = {key: value for key, value in user.items() if key not in ("password", "settings")}
+    data = {
+        "exported_at": datetime.now().isoformat(timespec="seconds"),
+        "account": account,
+        "settings": user_settings(user),
+        "tasks": [task for task in load_tasks() if task.get("username") == username],
+        "echo": {
+            "history": get_history(username),
+            "preferences": get_preferences(username),
+            "learning_progress": get_learning_progress(username),
+            "study_plans": get_study_plans(username),
+        },
+    }
+
+    response = jsonify(data)
+    response.headers["Content-Disposition"] = 'attachment; filename="nexus-os-data.json"'
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 def _register_data_route(name):
     @api_login_required

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings · NEXUS OS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Geist:wght@400..650&family=Geist+Mono:wght@400..500&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/accent.css') }}">
+</head>
+<body data-user="{{ username }}" data-accent="{{ accent }}" class="{{ "light-mode" if theme == "light" else "" }}">
+    <script>try{localStorage.setItem("nexus-theme","{{ theme }}")}catch(e){}</script>
+    {% include "_icons.html" %}
+
+    <div class="dashboard-container">
+
+        <aside class="sidebar">
+            <h1 class="logo">
+                <span class="logo-mark"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 18V6l10 12V6"/></svg></span>
+                NEXUS OS
+            </h1>
+
+            <nav aria-label="Primary">
+                <ul>
+                    <li><a href="/#top" class="nav-link"><svg class="i" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</a></li>
+                    <li><a href="/#tasks" class="nav-link"><svg class="i" aria-hidden="true"><use href="#i-tasks"/></svg>Tasks</a></li>
+                    <li><a href="/#developer" class="nav-link"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Developer Hub</a></li>
+                    <li><a href="/#echo" class="nav-link"><svg class="i" aria-hidden="true"><use href="#i-bot"/></svg>ECHO AI</a></li>
+                    <li><a href="/settings" class="nav-link active" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg>Settings</a></li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-user">
+                <div class="profile-box" id="sidebar-avatar" aria-hidden="true">{{ (display_name or "D")[0]|upper }}</div>
+                <div>
+                    <div class="sidebar-user-name" id="sidebar-name">{{ display_name }}</div>
+                    <div class="sidebar-user-role">Developer</div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+
+            <header class="top-navbar">
+                <div class="settings-heading">
+                    <h1>Settings</h1>
+                    <p id="settings-status" class="settings-status" role="status">Loading your settings…</p>
+                </div>
+                <div class="nav-right">
+                    <a href="/logout" class="icon-btn bordered" aria-label="Log out" title="Log out"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg></a>
+                </div>
+            </header>
+
+            <div class="settings-grid">
+
+                <section class="widget-card settings-card" id="settings-profile">
+                    <h2>User Profile</h2>
+                    <form id="profile-form" class="settings-form" novalidate>
+                        <label class="settings-label" for="profile-name">Display name</label>
+                        <input type="text" id="profile-name" class="field" maxlength="40" autocomplete="off" placeholder="How should NEXUS OS call you?">
+                        <p class="settings-hint"><span id="profile-name-count">0</span>/40 · Leave empty to use your username</p>
+
+                        <label class="settings-label" for="profile-bio">Bio</label>
+                        <textarea id="profile-bio" class="field" maxlength="160" rows="3" placeholder="A short line about you"></textarea>
+                        <p class="settings-hint"><span id="profile-bio-count">0</span>/160</p>
+
+                        <div class="settings-actions">
+                            <button type="submit" class="btn btn-primary" id="profile-save">Save profile</button>
+                            <span id="profile-message" class="settings-message" role="status"></span>
+                        </div>
+                    </form>
+                </section>
+
+                <section class="widget-card settings-card" id="settings-theme">
+                    <h2>Theme</h2>
+                    <div class="theme-options" role="group" aria-label="Theme">
+                        <button type="button" class="theme-option" data-theme="dark" aria-pressed="false">Dark</button>
+                        <button type="button" class="theme-option" data-theme="light" aria-pressed="false">Light</button>
+                    </div>
+                    <p id="theme-message" class="settings-message" role="status"></p>
+                </section>
+
+                <section class="widget-card settings-card" id="settings-accent">
+                    <h2>Accent Color</h2>
+                    <div class="accent-options" role="group" aria-label="Accent color">
+                        <button type="button" class="accent-option" data-accent="blue" aria-pressed="false" aria-label="Blue" title="Blue"></button>
+                        <button type="button" class="accent-option" data-accent="cyan" aria-pressed="false" aria-label="Cyan" title="Cyan"></button>
+                        <button type="button" class="accent-option" data-accent="purple" aria-pressed="false" aria-label="Purple" title="Purple"></button>
+                        <button type="button" class="accent-option" data-accent="green" aria-pressed="false" aria-label="Green" title="Green"></button>
+                        <button type="button" class="accent-option" data-accent="orange" aria-pressed="false" aria-label="Orange" title="Orange"></button>
+                        <button type="button" class="accent-option" data-accent="pink" aria-pressed="false" aria-label="Pink" title="Pink"></button>
+                    </div>
+                    <p id="accent-message" class="settings-message" role="status"></p>
+                </section>
+
+                <section class="widget-card settings-card" id="settings-notifications">
+                    <h2>Notifications</h2>
+                    <div class="switch-list">
+                        <label class="switch-row">
+                            <span class="switch-text"><strong>Task reminders</strong><small>Remind me of my open tasks when I open the dashboard</small></span>
+                            <input type="checkbox" class="switch" data-key="task_reminders">
+                        </label>
+                        <label class="switch-row">
+                            <span class="switch-text"><strong>Reward alerts</strong><small>Show pop-ups when I earn XP or level up</small></span>
+                            <input type="checkbox" class="switch" data-key="reward_alerts">
+                        </label>
+                        <label class="switch-row">
+                            <span class="switch-text"><strong>Sound</strong><small>Play a soft chime with reward alerts</small></span>
+                            <input type="checkbox" class="switch" data-key="sound">
+                        </label>
+                    </div>
+                    <p id="notifications-message" class="settings-message" role="status"></p>
+                </section>
+
+                <section class="widget-card settings-card" id="settings-ai">
+                    <h2>ECHO AI</h2>
+                    <div class="ai-group">
+                        <p class="settings-label">Tone</p>
+                        <div class="choice-options" role="group" aria-label="ECHO tone">
+                            <button type="button" class="choice-option" data-setting="tone" data-value="friendly" aria-pressed="false">Friendly</button>
+                            <button type="button" class="choice-option" data-setting="tone" data-value="professional" aria-pressed="false">Professional</button>
+                            <button type="button" class="choice-option" data-setting="tone" data-value="concise" aria-pressed="false">Concise</button>
+                        </div>
+                    </div>
+                    <div class="ai-group">
+                        <p class="settings-label">Response length</p>
+                        <div class="choice-options" role="group" aria-label="Response length">
+                            <button type="button" class="choice-option" data-setting="response_length" data-value="short" aria-pressed="false">Short</button>
+                            <button type="button" class="choice-option" data-setting="response_length" data-value="balanced" aria-pressed="false">Balanced</button>
+                            <button type="button" class="choice-option" data-setting="response_length" data-value="detailed" aria-pressed="false">Detailed</button>
+                        </div>
+                    </div>
+                    <p id="ai-message" class="settings-message" role="status"></p>
+                </section>
+
+                <section class="widget-card settings-card" id="settings-privacy">
+                    <h2>Privacy</h2>
+                    <div class="switch-list">
+                        <label class="switch-row">
+                            <span class="switch-text"><strong>Save chat history</strong><small>Keep my ECHO conversations. When off, ECHO still replies but nothing new is saved.</small></span>
+                            <input type="checkbox" class="switch" data-privacy="save_chat_history">
+                        </label>
+                    </div>
+                    <div class="privacy-actions">
+                        <button type="button" class="privacy-btn" id="clear-chat">Clear chat history</button>
+                        <a class="privacy-btn" href="/api/export" download>Download my data</a>
+                    </div>
+                    <p id="privacy-message" class="settings-message" role="status"></p>
+                </section>
+
+            </div>
+
+        </main>
+    </div>
+
+    <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+</body>
+</html>
