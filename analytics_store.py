@@ -17,6 +17,7 @@ import threading
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+from db import get_db
 
 # Anchor every path to the project folder, so it works no matter which
 # directory the server is started from.
@@ -41,26 +42,16 @@ def _path(name):
 
 
 def _read(name, default):
-    path = _path(name)
-    if not os.path.exists(path):
+    doc = get_db()["analytics"].find_one({"_id": name})
+    if doc is None:
         return default
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return default
+    return doc["data"]
 
 
 def _write(name, data):
-    os.makedirs(DATA_DIR, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=DATA_DIR, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, _path(name))
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+    get_db()["analytics"].replace_one(
+        {"_id": name}, {"_id": name, "data": data}, upsert=True
+    )
 
 
 def now_iso():
@@ -267,7 +258,7 @@ def get_tasks(username=None):
     ADAPTER: edit this if your tasks live somewhere else (SQLite, another path...).
     Pass username to get only that user's tasks.
     """
-    raw = _read(TASKS_FILE, [])
+    raw = list(get_db()["tasks"].find({}, {"_id": 0}).sort("_id", 1))
     if isinstance(raw, dict):
         raw = raw.get("tasks", [])
     tasks = [_normalize_task(t) for t in raw if isinstance(t, dict)]

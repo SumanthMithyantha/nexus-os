@@ -21,12 +21,13 @@ from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
+
 BASE_DIR = Path(__file__).resolve().parent
 
 # Load .env FIRST. The ai.* modules read GEMINI_MODEL when they are imported,
 # so the environment must be ready before the imports below.
 load_dotenv(BASE_DIR / ".env")
-
+from db import get_db
 from ai.brain import AI_UNAVAILABLE_MESSAGE, get_ai_response  # noqa: E402
 from ai.features import MAX_INPUT_CHARS, run_feature  # noqa: E402
 from ai.memory import (  # noqa: E402
@@ -59,6 +60,8 @@ from news_routes import news_bp  # noqa: E402
 
 # Phase 7.4: daily quote.
 from quotes_routes import quotes_bp  # noqa: E402
+
+from pymongo import ReplaceOne
 
 # =========================
 # CONFIG
@@ -168,19 +171,27 @@ def write_json(filename, data):
 
 
 def load_users():
-    return read_json("users.json", default=[])
+    return list(get_db()["users"].find({}, {"_id": 0}))
 
 
 def save_users(users):
-    write_json("users.json", users)
-
+    col = get_db()["users"]
+    names = [u["username"] for u in users]
+    col.delete_many({"username": {"$nin": names}})
+    if users:
+        col.bulk_write(
+            [ReplaceOne({"username": u["username"]}, u, upsert=True) for u in users]
+        )
 
 def load_tasks():
-    return read_json("tasks.json", default=[])
+    return list(get_db()["tasks"].find({}, {"_id": 0}).sort("_id", 1))
 
 
 def save_tasks(tasks):
-    write_json("tasks.json", tasks)
+    col = get_db()["tasks"]
+    col.delete_many({})
+    if tasks:
+        col.insert_many([dict(t) for t in tasks])
 
 
 # =========================
@@ -1158,9 +1169,11 @@ def export_my_data():
 def _register_data_route(name):
     @api_login_required
     def view():
-        return jsonify(read_json(f"{name}.json"))
+        doc = get_db()["content"].find_one({"_id": name})
+        if doc is None:
+            return jsonify({"error": f"{name} not found"}), 404
+        return jsonify(doc["data"])
     app.add_url_rule(f"/api/{name}", endpoint=f"api_{name}", view_func=view)
-
 
 for _name in ("developer", "roadmap", "projects", "github", "resources"):
     _register_data_route(_name)

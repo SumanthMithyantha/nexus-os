@@ -81,3 +81,6 @@ data/echo_memory.json
 
 .secret_key
 tasks.json
+
+# Phase 11 backup of the old JSON data
+backup_json_phase11/

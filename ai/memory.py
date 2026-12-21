@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import threading
+from db import get_db
 
 # Find the main NEXUS OS project folder.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,46 +30,21 @@ _lock = threading.RLock()
 
 
 def load_memory():
-    """Load all saved ECHO memory."""
+    """Load all saved ECHO memory from MongoDB."""
 
-    os.makedirs(DATA_DIR, exist_ok=True)
-
-    if not os.path.exists(MEMORY_FILE):
-        return {}
-
-    try:
-        with open(MEMORY_FILE, "r", encoding="utf-8") as file:
-            return json.load(file)
-
-    except json.JSONDecodeError:
-        # Keep the broken file as a backup instead of silently wiping it
-        # the next time we save.
-        backup = MEMORY_FILE + ".corrupt"
-        try:
-            os.replace(MEMORY_FILE, backup)
-        except OSError:
-            pass
-        return {}
-
-    except OSError:
-        return {}
+    docs = get_db()["echo_memory"].find()
+    return {
+        doc["_id"]: {k: v for k, v in doc.items() if k != "_id"}
+        for doc in docs
+    }
 
 
 def save_memory(memory):
-    """Save ECHO memory atomically (write to a temp file, then swap it in)."""
+    """Save ECHO memory to MongoDB (one document per user)."""
 
-    os.makedirs(DATA_DIR, exist_ok=True)
-
-    fd, tmp_path = tempfile.mkstemp(dir=DATA_DIR, prefix=".echo_memory.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as file:
-            json.dump(memory, file, indent=4, ensure_ascii=False)
-        os.replace(tmp_path, MEMORY_FILE)
-    except BaseException:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
-        raise
-
+    col = get_db()["echo_memory"]
+    for username, data in memory.items():
+        col.replace_one({"_id": username}, {"_id": username, **data}, upsert=True)
 
 def get_user_memory(memory, username):
     """Create a user's memory structure if it doesn't exist."""

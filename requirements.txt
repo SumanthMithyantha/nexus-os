@@ -4,3 +4,4 @@ google-genai==2.17.0
 pytest==9.2.0
 requests==2.34.2
 pypdf==7.4.0
+pymongo==4.20.3
