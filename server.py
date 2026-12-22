@@ -858,19 +858,16 @@ def get_tasks():
 @api_login_required
 def add_task():
     data = json_body()
-    text = str(data.get("task", "")).strip()
+    text, error = clean_text(data.get("task"), MAX_TASK_LENGTH, "Task")
 
-    if not text:
-        return jsonify({"message": "Task cannot be empty"}), 400
-    if len(text) > MAX_TASK_LENGTH:
-        return jsonify({"message": f"Tasks can be up to {MAX_TASK_LENGTH} characters"}), 400
+    if error:
+        return jsonify({"message": error}), 400
 
     with _lock:
         tasks = load_tasks()
         tasks.append({"username": session["user"], "text": text, "completed": False})
         save_tasks(tasks)
     return jsonify({"message": "Task added"})
-
 
 @app.route("/api/tasks/<int:index>", methods=["PUT"])
 @api_login_required

@@ -198,18 +198,19 @@ def test_goal_crud_and_validation(client):
     assert client.delete(f"/api/analytics/goals/{gid}").status_code == 404
 
 
-def test_tasks_adapter_handles_different_field_names(client, tmp_path):
-    import json
-    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": [
+def test_tasks_adapter_handles_different_field_names(client):
+    from db import get_db
+
+    database = get_db()
+    assert database.name.endswith("_test"), "Refusing to write to a non-test database"
+    database["tasks"].insert_many([
         {"username": "tester", "text": "A", "done": True, "completedAt": datetime.now().isoformat()},
         {"username": "tester", "name": "B", "status": "pending"},
-        "not-a-dict",
-    ]}))
+    ])
+
     stats = client.get("/api/analytics/tasks").get_json()
     assert stats["values"] == [1, 1]
-    print("SUMMARY:", client.get("/api/analytics/summary").get_json())
     assert client.get("/api/analytics/summary").get_json()["tasks_done_week"] == 1
-
 
 def test_corrupt_json_file_does_not_crash(client, tmp_path):
     (tmp_path / "xp_log.json").write_text("{not json")

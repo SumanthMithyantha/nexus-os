@@ -18,4 +18,4 @@ def get_db():
         if not uri:
             raise RuntimeError("MONGODB_URI is missing in .env")
         _client = MongoClient(uri, serverSelectionTimeoutMS=5000)
-    return _client["nexus_os"]
+    return _client[os.getenv("MONGODB_DB", "nexus_os")]
