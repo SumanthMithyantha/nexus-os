@@ -19,6 +19,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
+from urllib.parse import urlsplit
 
 
 
@@ -100,6 +101,23 @@ app.register_blueprint(github_bp)
 app.register_blueprint(weather_bp)
 app.register_blueprint(news_bp)
 app.register_blueprint(quotes_bp)
+
+@app.before_request
+def block_cross_site_requests():
+    """CSRF protection: only our own pages may send data-changing requests."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+
+    site = request.headers.get("Sec-Fetch-Site")
+    if site is not None:
+        allowed = site in ("same-origin", "none")
+    else:
+        origin = request.headers.get("Origin")
+        allowed = origin is None or urlsplit(origin).netloc == request.host
+
+    if not allowed:
+        return jsonify({"message": "Cross-site request blocked."}), 403
+    return None
 
 XP_PER_LEVEL = 100
 TASK_XP = 20
