@@ -7,7 +7,7 @@ cheap and predictable. Chat (with memory) stays in brain.py.
 
 import logging
 
-from ai.brain import ECHO_PERSONALITY
+from ai.brain import ECHO_PERSONALITY, style_instructions
 from ai.gemini import ask_gemini
 from ai.memory import add_message, get_preferences, save_learning_progress
 from ai.prompts import COMMANDS, get_task_prompt
@@ -18,13 +18,14 @@ log = logging.getLogger(__name__)
 MAX_INPUT_CHARS = 8000
 
 
-def run_feature(mode, text, username=None, topic=None, label=None):
+def run_feature(mode, text, username=None, topic=None, label=None, style=None):
     """
     Run one AI feature.
 
     topic: only used by study_help, saved to the user's learning progress.
     label: optional short text shown in chat history instead of the full input
            (for example "Summarize my notes (44 characters)").
+    style: the user's saved AI settings (tone and response_length), as in chat.
 
     Returns a dict:
         {"ok": True,  "result": "..."}
@@ -55,6 +56,8 @@ def run_feature(mode, text, username=None, topic=None, label=None):
 
 USER PREFERENCES:
 {preferences_text if preferences_text else "No saved preferences yet."}
+
+{style_instructions(style)}
 
 {task}
 """

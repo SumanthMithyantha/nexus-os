@@ -511,11 +511,15 @@ def analyze_file():
     if action == "explain" and Path(result["filename"]).suffix.lower() not in CODE_EXTENSIONS:
         return jsonify({"error": "Explain works on code files. Try Summarize for this file."}), 400
 
+    user = find_user(load_users(), session["user"])
+    style = user_settings(user)["ai"] if user else None
+
     outcome = run_feature(
         mode,
         result["content"],
         username=session["user"],
         label=f"{verb} file: {result['filename']}"[:MAX_LABEL_LENGTH],
+        style=style,
     )
 
     if not outcome["ok"]:
@@ -594,12 +598,16 @@ def ai_feature(mode):
         if error:
             return jsonify({"error": error}), 400
 
+    user = find_user(load_users(), session["user"])
+    style = user_settings(user)["ai"] if user else None
+
     outcome = run_feature(
         mode,
         text,
         username=session["user"],
         topic=topic,
         label=label,
+        style=style,
     )
 
     if not outcome["ok"]:
