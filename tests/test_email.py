@@ -15,13 +15,21 @@ def test_email_verification_flow(monkeypatch):
     monkeypatch.setattr(email_routes, "send_email", lambda to, subject, body: sent.append(body))
     client = logged_in_client()
 
-    assert client.post("/api/email", json={"email": "Me@Example.com"}).status_code == 200
+    assert client.post("/api/email", json={"email": "Me@Example.com", "password": "test-password"}).status_code == 200
     assert client.get("/api/email").get_json() == {"email": "me@example.com", "verified": False}
 
     link = sent[0].split()[-1]
     path = link[link.index("/verify-email/"):]
     assert client.get(path).status_code == 200
     assert client.get("/api/email").get_json()["verified"] is True
+
+
+def test_changing_email_needs_the_password():
+    client = logged_in_client()
+    for extra in ({}, {"password": "wrong-password"}):
+        body = {"email": "me@example.com", **extra}
+        assert client.post("/api/email", json=body).status_code == 400
+    assert client.get("/api/email").get_json()["email"] == ""
 
 
 def test_bad_email_and_bad_link():

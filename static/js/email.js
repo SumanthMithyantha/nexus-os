@@ -3,6 +3,7 @@
 (function () {
     const form = document.getElementById("email-form");
     const input = document.getElementById("email-input");
+    const passwordInput = document.getElementById("email-password");
     const state = document.getElementById("email-state");
     const button = document.getElementById("email-save");
     const message = document.getElementById("email-message");
@@ -31,11 +32,12 @@
             const res = await fetch("/api/email", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email: input.value }),
+                body: JSON.stringify({ email: input.value, password: passwordInput.value }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || "Something went wrong.");
             message.textContent = data.message;
+            passwordInput.value = "";
             await loadEmail();
         } catch (error) {
             message.classList.add("error");

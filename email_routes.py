@@ -4,6 +4,7 @@ import re
 
 from flask import Blueprint, current_app, jsonify, request, session
 from itsdangerous import BadData, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash
 
 import rate_limit
 from db import get_db
@@ -46,6 +47,12 @@ def set_email():
 
     if not rate_limit.allow(f"email:{username}", 3, 600):
         return jsonify({"error": "Too many emails. Try again in 10 minutes."}), 429
+    password = data.get("password")
+    user = get_db()["users"].find_one({"username": username}) or {}
+    if not isinstance(password, str) or not user.get("password") \
+            or not check_password_hash(user["password"], password):
+        return jsonify({"error": "Incorrect password."}), 400
+
     if _used_by_someone_else(email, username):
         return jsonify({"error": "That email is already in use."}), 409
 
