@@ -100,6 +100,6 @@ def reset_password():
 
     get_db()["users"].update_one(
         {"username": user["username"]},
-        {"$set": {"password": generate_password_hash(password)}},
+        {"$set": {"password": generate_password_hash(password)}, "$inc": {"session_version": 1}},
     )
     return jsonify({"message": "Password changed. You can sign in now."})

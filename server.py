@@ -132,6 +132,16 @@ def block_cross_site_requests():
         return jsonify({"message": "Cross-site request blocked."}), 403
     return None
 
+@app.before_request
+def end_old_sessions():
+    """Sign out sessions that started before the last password reset."""
+    if request.endpoint == "static" or "user" not in session:
+        return None
+    user = get_db()["users"].find_one({"username": session["user"]})
+    if user and session.get("sv", 0) != user.get("session_version", 0):
+        session.clear()
+    return None
+
 XP_PER_LEVEL = 100
 TASK_XP = 20
 GOALS_XP = 20
@@ -434,6 +444,7 @@ def login():
 
     rate_limit.refund(limit_key)
     session.clear()
+    session["sv"] = user.get("session_version", 0)
     if user.get("totp_enabled") and user.get("totp_secret"):
         session["pending_2fa_user"] = user["username"]
         session["pending_2fa_at"] = int(time.time())

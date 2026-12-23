@@ -110,7 +110,9 @@ def twofa_verify_login():
             return render_template("twofa.html", error="Invalid or expired code."), 401
         rate_limit.refund(ip_key)
         rate_limit.refund(user_key)
+        version = session.get("sv", 0)
         session.clear()
+        session["sv"] = version
         session["user"] = username
         session.permanent = True
         return redirect("/")
@@ -131,7 +133,9 @@ def twofa_verify_login():
 
     rate_limit.refund(ip_key)
     rate_limit.refund(user_key)
+    version = session.get("sv", 0)
     session.clear()
+    session["sv"] = version
     session["user"] = username
     session.permanent = True
     return redirect("/")
