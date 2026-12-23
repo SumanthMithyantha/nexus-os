@@ -120,3 +120,19 @@ def test_2fa_login_rate_limit(monkeypatch):
     for _ in range(5):
         assert client.post("/2fa", data={"code": "000000"}).status_code == 401
     assert client.post("/2fa", data={"code": "000000"}).status_code == 429
+
+def test_recovery_code_logs_in_once(monkeypatch):
+    clock = freeze_clock(monkeypatch)
+    client, creds = make_client()
+    secret = client.post("/api/2fa/setup").get_json()["secret"]
+    code = pyotp.TOTP(secret).at(clock[0])
+    codes = client.post("/api/2fa/enable", json={"code": code}).get_json()["recovery_codes"]
+    assert len(codes) == 8
+    assert "totp_recovery" not in client.get("/api/export").get_json()["account"]
+
+    client.get("/logout")
+    client.post("/login", data=creds)
+    assert client.post("/2fa", data={"code": codes[0]}).status_code == 302
+    client.get("/logout")
+    client.post("/login", data=creds)
+    assert client.post("/2fa", data={"code": codes[0]}).status_code == 401

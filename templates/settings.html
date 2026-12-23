@@ -119,13 +119,14 @@
                         <input type="password" id="twofa-disable-password" class="field" autocomplete="current-password" required>
 
                         <label class="settings-label" for="twofa-disable-code">6-digit code</label>
-                        <input type="text" id="twofa-disable-code" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">
+                        <input type="text" id="twofa-disable-code" class="field" autocomplete="one-time-code" maxlength="12" required placeholder="123456">
 
                         <div class="settings-actions">
                             <button type="submit" class="privacy-btn confirm" id="twofa-disable-btn">Disable 2FA</button>
                         </div>
                     </form>
 
+                    <pre id="twofa-codes" class="settings-hint" hidden></pre>
                     <p id="twofa-message" class="settings-message" role="status" style="margin-top:10px;"></p>
                 </section>
                 

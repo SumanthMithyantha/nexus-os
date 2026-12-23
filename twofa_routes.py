@@ -1,6 +1,8 @@
 """Phase 12.6: Two-Factor Authentication (TOTP)."""
+import hashlib
 import hmac
 import re
+import secrets
 import time
 
 import pyotp
@@ -21,6 +23,20 @@ def _clean_code(value):
     if not isinstance(value, str):
         return ""
     return re.sub(r"[\s-]", "", value)
+
+
+def _hash_recovery(code):
+    return hashlib.sha256(code.lower().encode()).hexdigest()
+
+
+def _use_recovery_code(username, code):
+    """Consume a recovery code. Each one works only once."""
+    hashed = _hash_recovery(code)
+    result = get_db()["users"].update_one(
+        {"username": username, "totp_recovery": hashed},
+        {"$pull": {"totp_recovery": hashed}},
+    )
+    return bool(result.matched_count)
 
 
 def _json_field(name):
@@ -90,7 +106,14 @@ def twofa_verify_login():
 
     step = _verify_totp(user["totp_secret"], code, user.get("totp_last_counter"))
     if step is None:
-        return render_template("twofa.html", error="Invalid or expired code."), 401
+        if not _use_recovery_code(username, code):
+            return render_template("twofa.html", error="Invalid or expired code."), 401
+        rate_limit.refund(ip_key)
+        rate_limit.refund(user_key)
+        session.clear()
+        session["user"] = username
+        session.permanent = True
+        return redirect("/")
 
     # Atomically consume this time step so the same code can't be replayed.
     claimed = users.update_one(
@@ -167,10 +190,12 @@ def twofa_enable():
     if step is None:
         return jsonify({"error": "Invalid code. Check your authenticator app and try again."}), 400
 
+    codes = [f"{c[:5]}-{c[5:]}" for c in (secrets.token_hex(5) for _ in range(8))]
     users.update_one(
         {"username": username},
         {
             "$set": {
+                "totp_recovery": [_hash_recovery(c.replace("-", "")) for c in codes],
                 "totp_enabled": True,
                 "totp_secret": pending,
                 "totp_last_counter": step,
@@ -178,7 +203,11 @@ def twofa_enable():
             "$unset": {"totp_pending_secret": ""},
         },
     )
-    return jsonify({"enabled": True, "message": "Two-factor authentication enabled."})
+    return jsonify({
+        "enabled": True,
+        "message": "Two-factor authentication enabled.",
+        "recovery_codes": codes,
+    })
 
 
 @twofa_bp.route("/api/2fa/disable", methods=["POST"])
@@ -205,7 +234,8 @@ def twofa_disable():
         return jsonify({"error": "Incorrect password."}), 400
 
     code = _clean_code(_json_field("code"))
-    if _verify_totp(user["totp_secret"], code, user.get("totp_last_counter")) is None:
+    if (_verify_totp(user["totp_secret"], code, user.get("totp_last_counter")) is None
+            and not _use_recovery_code(username, code)):
         return jsonify({"error": "Invalid or expired 2FA code."}), 400
 
     users.update_one(
@@ -216,6 +246,7 @@ def twofa_disable():
                 "totp_secret": "",
                 "totp_pending_secret": "",
                 "totp_last_counter": "",
+                "totp_recovery": "",
             },
         },
     )

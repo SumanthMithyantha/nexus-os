@@ -1211,7 +1211,7 @@ def export_my_data():
         session.clear()
         return jsonify({"error": "Unauthorized"}), 401
 
-    hidden = ("password", "settings", "totp_secret", "totp_pending_secret", "totp_last_counter")
+    hidden = ("password", "settings", "totp_secret", "totp_pending_secret", "totp_last_counter", "totp_recovery")
     account = {key: value for key, value in user.items() if key not in hidden}
     data = {
         "exported_at": datetime.now().isoformat(timespec="seconds"),

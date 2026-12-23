@@ -90,6 +90,10 @@
             if (!res.ok) throw new Error(data.error || "Could not enable 2FA.");
             setMessage(data.message, false);
             showState(true);
+            const codes = document.getElementById("twofa-codes");
+            codes.textContent = "Save these recovery codes now. They are shown only once:\n"
+                + data.recovery_codes.join("\n");
+            codes.hidden = false;
         } catch (error) {
             setMessage(error.message, true);
         } finally {
@@ -114,6 +118,7 @@
             if (!res.ok) throw new Error(data.error || "Could not disable 2FA.");
             setMessage(data.message, false);
             showState(false);
+            document.getElementById("twofa-codes").hidden = true;
         } catch (error) {
             setMessage(error.message, true);
         } finally {
