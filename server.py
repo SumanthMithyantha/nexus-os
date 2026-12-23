@@ -276,7 +276,19 @@ def api_login_required(view):
         return view(*args, **kwargs)
     return wrapper
 
+AI_LIMIT = 10          # requests
+AI_LIMIT_WINDOW = 60   # seconds
 
+
+def limit_ai(view):
+    """One shared per-user limit for the routes that call Gemini."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        if not rate_limit.allow(f"ai:{session['user']}", AI_LIMIT, AI_LIMIT_WINDOW):
+            message = "You're sending requests too fast. Wait a minute and try again."
+            return jsonify({"error": message, "response": message}), 429
+        return view(*args, **kwargs)
+    return wrapper
 # =========================
 # INPUT VALIDATION (ECHO)
 # =========================
@@ -465,10 +477,10 @@ def logout():
 
 @app.route("/api/chat", methods=["POST"])
 @api_login_required
+@limit_ai
 @respect_chat_privacy
 def ai_chat():
     data = json_body()
-
     message, error = clean_text(data.get("message"), MAX_CHAT_LENGTH, "Message")
     if error:
         # "response" is included too, so a frontend that only reads
@@ -511,6 +523,7 @@ def read_file():
 
 @app.route("/api/files/analyze", methods=["POST"])
 @api_login_required
+@limit_ai
 @respect_chat_privacy
 def analyze_file():
     """
@@ -591,6 +604,7 @@ def clear_ai_chat():
 
 @app.route("/api/ai/<mode>", methods=["POST"])
 @api_login_required
+@limit_ai
 @respect_chat_privacy
 def ai_feature(mode):
     """
