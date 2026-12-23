@@ -65,6 +65,8 @@ from quotes_routes import quotes_bp  # noqa: E402
 
 from email_routes import email_bp  # noqa: E402
 
+from password_routes import password_bp  # noqa: E402
+
 from pymongo import ReplaceOne
 
 # =========================
@@ -105,6 +107,7 @@ app.register_blueprint(weather_bp)
 app.register_blueprint(news_bp)
 app.register_blueprint(quotes_bp)
 app.register_blueprint(email_bp)
+app.register_blueprint(password_bp)
 
 @app.before_request
 def block_cross_site_requests():
