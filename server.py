@@ -63,6 +63,8 @@ from news_routes import news_bp  # noqa: E402
 # Phase 7.4: daily quote.
 from quotes_routes import quotes_bp  # noqa: E402
 
+from email_routes import email_bp  # noqa: E402
+
 from pymongo import ReplaceOne
 
 # =========================
@@ -102,6 +104,7 @@ app.register_blueprint(github_bp)
 app.register_blueprint(weather_bp)
 app.register_blueprint(news_bp)
 app.register_blueprint(quotes_bp)
+app.register_blueprint(email_bp)
 
 @app.before_request
 def block_cross_site_requests():
