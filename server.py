@@ -20,6 +20,7 @@ from flask import Flask, jsonify, redirect, render_template, request, session
 from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 from urllib.parse import urlsplit
+import rate_limit
 
 
 
@@ -384,6 +385,13 @@ def login():
     username = (request.form.get("username") or "").strip()
     password = request.form.get("password") or ""
 
+    limit_key = f"login:{request.remote_addr}"
+    if not rate_limit.allow(limit_key, 5, 300):
+        return render_template(
+            "login.html",
+            error="Too many attempts. Wait 5 minutes and try again.",
+            form_username=username,
+        ), 429
     user = find_user(load_users(), username)
     valid = False
     if user and user.get("password"):
@@ -398,7 +406,7 @@ def login():
             error="Incorrect username or password.",
             form_username=username,
         ), 401
-
+    rate_limit.refund(limit_key)
     session.clear()
     session["user"] = user["username"]
     session.permanent = True
@@ -419,7 +427,8 @@ def signup():
 
     def fail(message, status=400):
         return render_template("signup.html", error=message, form_username=username), status
-
+    if not rate_limit.allow(f"signup:{request.remote_addr}", 10, 3600):
+        return fail("Too many signup attempts. Try again later.", 429)
     if not USERNAME_RE.match(username):
         return fail("Username must be 3–24 characters: letters, numbers, dots, dashes or underscores.")
     if len(password) < MIN_PASSWORD:
