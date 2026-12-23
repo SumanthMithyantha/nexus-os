@@ -87,7 +87,45 @@
                         </div>
                     </form>
                 </section>
+                <section class="widget-card settings-card" id="settings-2fa">
+                    <h2>Two-Factor Authentication</h2>
+                    <p class="settings-hint" id="twofa-state">Loading…</p>
 
+                    <div id="twofa-off" hidden>
+                        <div class="settings-actions">
+                            <button type="button" class="btn btn-primary" id="twofa-start">Set up 2FA</button>
+                        </div>
+
+                        <form id="twofa-enable-form" class="settings-form" hidden>
+                            <p class="settings-hint">Scan this QR code with Google Authenticator, Authy, or Bitwarden:</p>
+                            <img id="twofa-qr" alt="2FA QR code" style="width:180px;height:180px;background:#fff;padding:8px;border-radius:10px;margin:8px 0;">
+                            <p class="settings-hint">Manual key: <code id="twofa-secret"></code></p>
+
+                            <label class="settings-label" for="twofa-enable-code">6-digit code</label>
+                            <input type="text" id="twofa-enable-code" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">
+
+                            <div class="settings-actions">
+                                <button type="submit" class="btn btn-primary" id="twofa-enable-btn">Enable 2FA</button>
+                                <button type="button" class="privacy-btn" id="twofa-cancel">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <form id="twofa-disable-form" class="settings-form" hidden>
+                        <label class="settings-label" for="twofa-disable-password">Current password</label>
+                        <input type="password" id="twofa-disable-password" class="field" autocomplete="current-password" required>
+
+                        <label class="settings-label" for="twofa-disable-code">6-digit code</label>
+                        <input type="text" id="twofa-disable-code" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">
+
+                        <div class="settings-actions">
+                            <button type="submit" class="privacy-btn confirm" id="twofa-disable-btn">Disable 2FA</button>
+                        </div>
+                    </form>
+
+                    <p id="twofa-message" class="settings-message" role="status" style="margin-top:10px;"></p>
+                </section>
+                
                 <section class="widget-card settings-card" id="settings-theme">
                     <h2>Theme</h2>
                     <div class="theme-options" role="group" aria-label="Theme">
@@ -174,5 +212,6 @@
 
     <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
     <script src="{{ url_for('static', filename='js/email.js') }}"></script>
+        <script src="{{ url_for('static', filename='js/twofa.js') }}"></script>
 </body>
 </html>

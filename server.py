@@ -21,6 +21,9 @@ from markupsafe import escape
 from werkzeug.security import check_password_hash, generate_password_hash
 from urllib.parse import urlsplit
 import rate_limit
+import tempfile
+import threading
+import time
 
 
 
@@ -67,6 +70,8 @@ from email_routes import email_bp  # noqa: E402
 
 from password_routes import password_bp  # noqa: E402
 
+from twofa_routes import twofa_bp  # noqa: E402
+
 from pymongo import ReplaceOne
 
 # =========================
@@ -108,6 +113,7 @@ app.register_blueprint(news_bp)
 app.register_blueprint(quotes_bp)
 app.register_blueprint(email_bp)
 app.register_blueprint(password_bp)
+app.register_blueprint(twofa_bp)
 
 @app.before_request
 def block_cross_site_requests():
@@ -410,6 +416,7 @@ def login():
             error="Too many attempts. Wait 5 minutes and try again.",
             form_username=username,
         ), 429
+
     user = find_user(load_users(), username)
     valid = False
     if user and user.get("password"):
@@ -424,12 +431,17 @@ def login():
             error="Incorrect username or password.",
             form_username=username,
         ), 401
+
     rate_limit.refund(limit_key)
     session.clear()
+    if user.get("totp_enabled") and user.get("totp_secret"):
+        session["pending_2fa_user"] = user["username"]
+        session["pending_2fa_at"] = int(time.time())
+        return redirect("/2fa")
+
     session["user"] = user["username"]
     session.permanent = True
     return redirect("/")
-
 
 @app.route("/signup", methods=["GET"])
 def signup_page():
@@ -1199,7 +1211,8 @@ def export_my_data():
         session.clear()
         return jsonify({"error": "Unauthorized"}), 401
 
-    account = {key: value for key, value in user.items() if key not in ("password", "settings")}
+    hidden = ("password", "settings", "totp_secret", "totp_pending_secret", "totp_last_counter")
+    account = {key: value for key, value in user.items() if key not in hidden}
     data = {
         "exported_at": datetime.now().isoformat(timespec="seconds"),
         "account": account,

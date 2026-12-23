@@ -5,3 +5,5 @@ pytest==9.2.0
 requests==2.34.2
 pypdf==7.4.0
 pymongo==4.20.3
+pyotp==2.x.x
+segno==1.x.x
