@@ -18,6 +18,8 @@ import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 from db import get_db
+import math
+import re
 
 # Anchor every path to the project folder, so it works no matter which
 # directory the server is started from.
@@ -30,6 +32,54 @@ TASKS_FILE = os.environ.get(
 )
 
 VALID_METRICS = ("coding_hours", "xp", "tasks", "study_topics", "manual")
+
+MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+MAX_SESSION_MINUTES = 1440  # 24 hours
+MAX_GOAL_TARGET = 1_000_000
+MAX_XP_ENTRY = 1000
+
+
+def _clean_text(value, max_len, label, default=None):
+    if value is None:
+        if default is not None:
+            return default
+        raise ValueError(f"{label} is required")
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be text")
+    text = CONTROL_CHARS_RE.sub("", value).strip()
+    if not text:
+        if default is not None:
+            return default
+        raise ValueError(f"{label} is required")
+    return text[:max_len]
+
+
+def _clean_number(value, label, minimum=None, maximum=None, allow_zero=False):
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be a number")
+    num = float(value)
+    if not math.isfinite(num):
+        raise ValueError(f"{label} must be a finite number")
+    if minimum is not None:
+        if allow_zero and num < minimum:
+            raise ValueError(f"{label} must be at least {minimum}")
+        if not allow_zero and num <= minimum:
+            raise ValueError(f"{label} must be greater than {minimum}")
+    if maximum is not None and num > maximum:
+        raise ValueError(f"{label} must be at most {maximum}")
+    return num
+
+
+def _clean_int(value, label, minimum=None, maximum=None):
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be a whole number")
+    if isinstance(value, float) and not value.is_integer():
+        raise ValueError(f"{label} must be a whole number")
+    num = _clean_number(value, label, minimum=minimum, maximum=maximum, allow_zero=True)
+    if isinstance(value, str) and not value.strip().lstrip("-").isdigit():
+        raise ValueError(f"{label} must be a whole number")
+    return int(num)
 
 _lock = threading.RLock()
 
@@ -63,11 +113,12 @@ def now_iso():
 # --------------------------------------------------------------------------- #
 def log_xp(amount, source="task", timestamp=None, username=None):
     """Call this everywhere your dashboard awards XP."""
-    amount = int(amount)
+    amount = _clean_int(amount, "amount", minimum=1, maximum=MAX_XP_ENTRY)
+    source = _clean_text(source, 40, "source", default="manual")
     entry = {
         "timestamp": timestamp or now_iso(),
         "amount": amount,
-        "source": str(source),
+        "source": source,
         "username": username,
     }
     with _lock:
@@ -103,14 +154,14 @@ def get_active_session():
 
 def start_session(topic="General"):
     """Start the timer. If one is already running, return it unchanged."""
+    clean_topic = _clean_text(topic, 60, "topic", default="General")
     with _lock:
         doc = _sessions_doc()
         if doc["active"]:
             return doc["active"], False
-        doc["active"] = {"topic": (topic or "General").strip()[:60] or "General", "start": now_iso()}
+        doc["active"] = {"topic": clean_topic, "start": now_iso()}
         _write("coding_sessions.json", doc)
         return doc["active"], True
-
 
 def stop_session():
     """Stop the timer and save the session. Returns the session or None."""
@@ -136,12 +187,13 @@ def stop_session():
 
 def add_session(minutes, topic="General", end=None):
     """Manually log time you forgot to track."""
-    minutes = float(minutes)
-    if minutes <= 0:
-        raise ValueError("minutes must be greater than 0")
+    minutes = _clean_number(
+        minutes, "minutes", minimum=0, maximum=MAX_SESSION_MINUTES, allow_zero=False
+    )
+    clean_topic = _clean_text(topic, 60, "topic", default="General")
     end_dt = datetime.fromisoformat(end) if end else datetime.now()
     session = {
-        "topic": (topic or "General").strip()[:60] or "General",
+        "topic": clean_topic,
         "start": (end_dt - timedelta(minutes=minutes)).isoformat(timespec="seconds"),
         "end": end_dt.isoformat(timespec="seconds"),
         "minutes": round(minutes, 1),
@@ -182,21 +234,30 @@ def get_goals():
 
 
 def add_goal(title, metric, target, month=None, progress=0):
-    title = (title or "").strip()
-    if not title:
-        raise ValueError("title is required")
+    title = _clean_text(title, 80, "title")
     if metric not in VALID_METRICS:
         raise ValueError(f"metric must be one of {', '.join(VALID_METRICS)}")
-    target = float(target)
-    if target <= 0:
-        raise ValueError("target must be greater than 0")
+    target = _clean_number(
+        target, "target", minimum=0, maximum=MAX_GOAL_TARGET, allow_zero=False
+    )
+    if month is None or month == "":
+        month = datetime.now().strftime("%Y-%m")
+    elif not isinstance(month, str) or not MONTH_RE.match(month):
+        raise ValueError("month must be YYYY-MM")
+    progress = _clean_number(
+        0 if progress is None else progress,
+        "progress",
+        minimum=0,
+        maximum=MAX_GOAL_TARGET,
+        allow_zero=True,
+    )
     goal = {
         "id": uuid.uuid4().hex[:8],
-        "title": title[:80],
+        "title": title,
         "metric": metric,
         "target": target,
-        "month": month or datetime.now().strftime("%Y-%m"),
-        "progress": float(progress or 0),  # only used by "manual" goals
+        "month": month,
+        "progress": progress,  # only used by "manual" goals
     }
     with _lock:
         goals = get_goals()
@@ -214,12 +275,22 @@ def update_goal(goal_id, **fields):
                 for key, value in fields.items():
                     if key not in allowed:
                         continue
-                    if key == "metric" and value not in VALID_METRICS:
-                        raise ValueError("invalid metric")
-                    if key in ("target", "progress"):
-                        value = float(value)
-                        if key == "target" and value <= 0:
-                            raise ValueError("target must be greater than 0")
+                    if key == "title":
+                        value = _clean_text(value, 80, "title")
+                    elif key == "metric":
+                        if value not in VALID_METRICS:
+                            raise ValueError("invalid metric")
+                    elif key == "month":
+                        if not isinstance(value, str) or not MONTH_RE.match(value):
+                            raise ValueError("month must be YYYY-MM")
+                    elif key == "target":
+                        value = _clean_number(
+                            value, "target", minimum=0, maximum=MAX_GOAL_TARGET, allow_zero=False
+                        )
+                    elif key == "progress":
+                        value = _clean_number(
+                            value, "progress", minimum=0, maximum=MAX_GOAL_TARGET, allow_zero=True
+                        )
                     goal[key] = value
                 _write("goals.json", goals)
                 return goal

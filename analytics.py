@@ -305,8 +305,8 @@ def _error(message, status=400):
 
 
 def _body():
-    return request.get_json(silent=True) or {}
-
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
 
 @analytics_bp.route("/analytics")
 def analytics_page():
@@ -353,12 +353,16 @@ def api_learning():
 # ---- goals ---------------------------------------------------------------- #
 @analytics_bp.route("/api/analytics/goals", methods=["GET"])
 def api_goals_get():
-    month = request.args.get("month") or _today().strftime("%Y-%m")
+    month = request.args.get("month")
+    if month is None or month == "":
+        month = _today().strftime("%Y-%m")
+    elif not store.MONTH_RE.match(month):
+        return _error("month must be YYYY-MM")
     return jsonify(monthly_goals(store.get_goals(), store.get_tasks(_user()), store.get_xp_log(_user()),
                         store.get_sessions(), store.get_study_log(), month))
-
-
 @analytics_bp.route("/api/analytics/goals", methods=["POST"])
+
+
 def api_goals_add():
     data = _body()
     try:
@@ -395,7 +399,10 @@ def api_timer_status():
 
 @analytics_bp.route("/api/analytics/coding/start", methods=["POST"])
 def api_timer_start():
-    active, created = store.start_session(_body().get("topic", "General"))
+    try:
+        active, created = store.start_session(_body().get("topic", "General"))
+    except (ValueError, TypeError) as exc:
+        return _error(str(exc))
     return jsonify({"active": active, "already_running": not created}), 201 if created else 200
 
 
@@ -420,7 +427,7 @@ def api_timer_manual():
 def api_xp_log():
     data = _body()
     try:
-                entry = store.log_xp(data.get("amount"), data.get("source", "manual"), username=_user())
-    except (ValueError, TypeError):
-        return _error("amount must be a number")
+        entry = store.log_xp(data.get("amount"), data.get("source", "manual"), username=_user())
+    except (ValueError, TypeError) as exc:
+        return _error(str(exc))
     return jsonify(entry), 201

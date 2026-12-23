@@ -215,3 +215,36 @@ def test_tasks_adapter_handles_different_field_names(client):
 def test_corrupt_json_file_does_not_crash(client, tmp_path):
     (tmp_path / "xp_log.json").write_text("{not json")
     assert client.get("/api/analytics/xp").status_code == 200
+
+
+def test_analytics_input_validation_hardening(client):
+    # Non-dict JSON bodies must not cause 500s.
+    assert client.post("/api/analytics/xp", json=[1, 2]).status_code == 400
+    assert client.post("/api/analytics/goals", json="nope").status_code == 400
+    assert client.post("/api/analytics/coding/start", json=[1]).status_code == 201
+    client.post("/api/analytics/coding/stop")
+
+    # Non-string topics.
+    assert client.post("/api/analytics/coding/start", json={"topic": 123}).status_code == 400
+    assert client.post("/api/analytics/coding/manual", json={"minutes": 10, "topic": ["x"]}).status_code == 400
+
+    # Non-finite, bool, or out-of-range minutes.
+    for bad_minutes in (True, "nan", "inf", -5, 1441):
+        assert client.post("/api/analytics/coding/manual", json={"minutes": bad_minutes}).status_code == 400
+
+    # Invalid XP amount or source.
+    for bad_amount in (True, 0, -10, 1001, 2.5, "inf", "nan"):
+        assert client.post("/api/analytics/xp", json={"amount": bad_amount}).status_code == 400
+        assert client.post("/api/analytics/xp", json={"amount": 10, "source": 123}).status_code == 400
+
+    # Invalid month / target / goal updates.
+    assert client.get("/api/analytics/goals?month=bad").status_code == 400
+    for bad_target in (True, "nan", "inf", -1, 1_000_001):
+        assert client.post("/api/analytics/goals", json={"title": "G", "metric": "xp", "target": bad_target}).status_code == 400
+        assert client.post("/api/analytics/goals", json={"title": "G", "metric": "xp", "target": 10, "month": "2026-13"}).status_code == 400
+
+    gid = client.post("/api/analytics/goals", json={"title": "Valid", "metric": "manual", "target": 10}).get_json()["id"]
+    assert client.put(f"/api/analytics/goals/{gid}", json={"title": 123}).status_code == 400
+    assert client.put(f"/api/analytics/goals/{gid}", json={"progress": -1}).status_code == 400
+    assert client.put(f"/api/analytics/goals/{gid}", json={"month": "bad"}).status_code == 400
+    assert client.put(f"/api/analytics/goals/{gid}", json=["bad"]).status_code == 200
