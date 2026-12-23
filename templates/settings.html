@@ -74,6 +74,20 @@
                     </form>
                 </section>
 
+                <section class="widget-card settings-card" id="settings-email">
+                    <h2>Email</h2>
+                    <form id="email-form" class="settings-form" novalidate>
+                        <label class="settings-label" for="email-input">Email address</label>
+                        <input type="email" id="email-input" class="field" maxlength="254" autocomplete="email" placeholder="you@example.com">
+                        <p class="settings-hint" id="email-state">Optional</p>
+
+                        <div class="settings-actions">
+                            <button type="submit" class="btn btn-primary" id="email-save">Send verification link</button>
+                            <span id="email-message" class="settings-message" role="status"></span>
+                        </div>
+                    </form>
+                </section>
+
                 <section class="widget-card settings-card" id="settings-theme">
                     <h2>Theme</h2>
                     <div class="theme-options" role="group" aria-label="Theme">
@@ -159,5 +173,6 @@
     <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
 
     <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/email.js') }}"></script>
 </body>
 </html>
