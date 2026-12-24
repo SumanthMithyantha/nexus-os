@@ -24,6 +24,7 @@ import rate_limit
 import tempfile
 import threading
 import time
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 
 
@@ -97,14 +98,24 @@ def _load_secret_key():
     return key
 
 
+IS_PRODUCTION = os.environ.get("RENDER") == "true"  # Render sets this
+
+if IS_PRODUCTION and not os.environ.get("SECRET_KEY"):
+    raise RuntimeError("SECRET_KEY must be set in production")
+
 app = Flask(__name__)
 app.secret_key = _load_secret_key()
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,  # HTTPS-only cookie online
     PERMANENT_SESSION_LIFETIME=timedelta(days=14),
     MAX_CONTENT_LENGTH=2 * 1024 * 1024,  # reject oversized requests (2 MB)
 )
+
+if IS_PRODUCTION:
+    # Trust Render's proxy for the visitor's IP, HTTPS and host name
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 app.register_blueprint(analytics_bp)
 app.register_blueprint(github_bp)

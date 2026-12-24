@@ -7,3 +7,6 @@ pypdf==7.4.0
 pymongo==4.20.3
 pyotp>=2,<3
 segno>=1,<2
+gunicorn>=23,<27
+
+gunicorn>=23,<27
