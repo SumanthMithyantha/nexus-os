@@ -78,7 +78,7 @@
                         <p class="xp-text" id="xp-text">0 / 100 XP</p>
                     </div>
                     <div class="xp-bar" role="presentation"><div class="xp-fill" id="xp-fill"></div></div>
-                    <p class="hint">Finish tasks and daily goals to earn XP.</p>
+                    <p class="hint">Finish tasks to earn XP.</p>
                 </div>
             </section>
 
@@ -146,37 +146,6 @@
     <div id="quote-info"><p class="quote-loading">Loading today’s quote…</p></div>
 </div>
 
-                <!-- Daily goals -->
-                <div class="widget-card goals-card">
-                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-target"/></svg><h3>Daily goals</h3></div>
-                    <div id="goals-list" class="checklist">
-                        <label><input type="checkbox" class="goal-check">Complete 3 coding tasks</label>
-                        <label><input type="checkbox" class="goal-check">Study for 30 minutes</label>
-                        <label><input type="checkbox" class="goal-check">Solve one programming problem</label>
-                        <label><input type="checkbox" class="goal-check">Read documentation</label>
-                    </div>
-                    <div class="progress-block">
-                        <div class="goal-progress"><div id="goal-fill" class="goal-fill"></div></div>
-                        <p id="goal-text">0 / 4 goals completed</p>
-                    </div>
-                </div>
-
-                <!-- Habits -->
-                <div class="widget-card habit-card">
-                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg><h3>Habits</h3></div>
-                    <div id="habit-list" class="checklist">
-                        <label><input type="checkbox" class="habit-check">Wake up before 7 AM</label>
-                        <label><input type="checkbox" class="habit-check">Practice coding</label>
-                        <label><input type="checkbox" class="habit-check">Read documentation</label>
-                        <label><input type="checkbox" class="habit-check">Exercise</label>
-                        <label><input type="checkbox" class="habit-check">Drink 3 L of water</label>
-                    </div>
-                    <div class="progress-block">
-                        <div class="habit-progress"><div id="habit-fill" class="habit-fill"></div></div>
-                        <p id="habit-text">0 / 5 habits completed</p>
-                    </div>
-                </div>
-
                 <!-- Calendar -->
                 <div class="widget-card calendar-card">
                     <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg><h3>Calendar</h3></div>
@@ -191,24 +160,6 @@
                     <div id="calendar-grid"></div>
                 </div>
 
-                <!-- Cyber learning -->
-                <div class="widget-card cyber-learning-card">
-                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><h3>Cybersecurity learning</h3></div>
-                    <div class="checklist">
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Networking basics</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Linux basics</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Cryptography</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Web security</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">OWASP Top 10</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Burp Suite</label>
-                        <label class="cyber-topic"><input type="checkbox" class="cyber-check">Wireshark</label>
-                    </div>
-                    <div class="progress-block">
-                        <div class="cyber-progress"><div id="cyber-progress-fill"></div></div>
-                        <p id="cyber-progress-text">0 / 7 completed</p>
-                    </div>
-                </div>
-
                 <!-- Security tips -->
                 <div class="widget-card security-tips-card">
                     <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg><h3>Security tip</h3></div>
@@ -220,37 +171,6 @@
                 <div class="widget-card resources-card">
                     <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><h3>Coding resources</h3></div>
                     <div id="resources-list"></div>
-                </div>
-
-                <!-- Password generator -->
-                <div class="widget-card password-card">
-                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg><h3>Password generator</h3></div>
-                    <div class="form-row">
-                        <div class="field-group">
-                            <label class="field-label" for="password-length">Length</label>
-                            <input type="number" id="password-length" class="field" value="12" min="6" max="32">
-                        </div>
-                        <div class="password-options" role="group" aria-label="Character types">
-                            <label><input type="checkbox" id="uppercase" checked>Uppercase</label>
-                            <label><input type="checkbox" id="lowercase" checked>Lowercase</label>
-                            <label><input type="checkbox" id="numbers" checked>Numbers</label>
-                            <label><input type="checkbox" id="symbols" checked>Symbols</label>
-                        </div>
-                    </div>
-                    <div class="output-row">
-                        <input type="text" id="generated-password" class="field" placeholder="Your password appears here" aria-label="Generated password" readonly>
-                        <button id="copy-password" class="btn btn-ghost" type="button"><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl-default">Copy</span><span class="lbl-done">Copied</span></button>
-                    </div>
-                    <button id="generate-password" class="btn btn-primary" type="button" style="align-self:flex-start">Generate password</button>
-                </div>
-
-                <!-- Password strength -->
-                <div class="widget-card strength-card">
-                    <div class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield"/></svg><h3>Password strength</h3></div>
-                    <input type="text" id="strength-input" class="field" placeholder="Type a password to check" aria-label="Password to check" autocomplete="off">
-                    <div class="meter" id="strength-meter" data-level="0"><i></i><i></i><i></i></div>
-                    <h4 id="strength-result" data-level="0">Strength: not checked</h4>
-                    <button id="check-strength" class="btn btn-ghost" type="button" style="align-self:flex-start">Check strength</button>
                 </div>
 
                 <p class="search-empty" id="search-empty" hidden></p>
