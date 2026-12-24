@@ -655,3 +655,15 @@ body.light-mode .form-error { border-color: oklch(0.58 0.2 25 / 0.4); }
 .quote-credit { margin: 12px 0 0; font-size: 11px; opacity: .55; }
 .quote-credit a { color: inherit; }
 .quote-loading, .quote-error { opacity: .8; }
+
+/* Phones: stop the calendar making the dashboard scroll sideways. */
+@media (max-width: 700px) {
+    .calendar-days,
+    #calendar-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .calendar-day {
+        min-width: 0;
+    }
+}

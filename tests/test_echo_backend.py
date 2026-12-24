@@ -4,37 +4,33 @@ Backend tests for ECHO (Gemini is faked, so no API key or network is needed).
 Run from the project folder:
     python tests/test_echo_backend.py
 
-Everything happens in a temporary folder. Your real data/echo_memory.json,
-users.json and tasks.json are never touched.
+Uses the separate nexus_os_test database, which is cleared as the tests run.
+Your real nexus_os database is never touched. Needs MONGODB_URI in .env.
 """
 
-import json
 import logging
 import os
 import subprocess
+import json
 import sys
-import tempfile
 import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-TMP = Path(tempfile.mkdtemp(prefix="echo-test-"))
 os.environ["SECRET_KEY"] = "test-secret-key"
+# Must be set before the app is imported, so the real database is never used.
+os.environ["MONGODB_DB"] = "nexus_os_test"
 logging.disable(logging.CRITICAL)
 
+import rate_limit                   # noqa: E402
 import server                       # noqa: E402
+from db import get_db               # noqa: E402
 import ai.brain as brain            # noqa: E402
 import ai.features as features      # noqa: E402
 import ai.gemini as gemini          # noqa: E402
 import ai.memory as memory          # noqa: E402
-
-# Point everything at the temporary folder.
-server.BASE_DIR = TMP
-memory.DATA_DIR = str(TMP / "data")
-memory.MEMORY_FILE = str(TMP / "data" / "echo_memory.json")
-MEM = memory.MEMORY_FILE
 
 results = []
 
@@ -45,13 +41,16 @@ def check(name, cond, extra=""):
 
 
 def reset():
-    for path in (MEM, MEM + ".corrupt"):
-        if os.path.exists(path):
-            os.remove(path)
+    database = get_db()
+    assert database.name.endswith("_test"), "Refusing to clear a non-test database"
+    for name in database.list_collection_names():
+        database[name].delete_many({})
+    rate_limit.reset()
 
 
 def disk():
-    return json.load(open(MEM, encoding="utf-8")) if os.path.exists(MEM) else {}
+    """Everything ECHO has saved, read straight from the test database."""
+    return memory.load_memory()
 
 
 def client(user="tester"):
@@ -66,6 +65,10 @@ def client(user="tester"):
 
 captured = []
 outage = {"on": False}
+
+
+# The many-message tests would otherwise hit the AI rate limit (tested elsewhere).
+rate_limit.allow = lambda *args, **kwargs: True
 
 
 def fake_gemini(prompt):
@@ -171,7 +174,7 @@ print("\n== 3. /study topic saving + learning progress ==")
 reset(); c = client()
 r = c.post("/api/ai/study_help", json={"text": "loops | how do for loops work?", "topic": "loops"})
 check("study_help with topic -> 200", r.status_code == 200 and r.get_json()["response"] == "tool reply")
-check("topic written to echo_memory.json", disk()["tester"]["learning_progress"] == {"loops": "studied"}, str(disk()))
+check("topic saved to the database", disk()["tester"]["learning_progress"] == {"loops": "studied"}, str(disk()))
 c.post("/api/ai/study_help", json={"text": "no topic here"})
 c.post("/api/ai/explain_code", json={"text": "x=1", "topic": "should-not-save"})
 check("no topic / non-study mode save no progress", disk()["tester"]["learning_progress"] == {"loops": "studied"})
@@ -262,8 +265,6 @@ import json, os, sys
 sys.path.insert(0, os.environ["ECHO_ROOT"])
 import ai.memory as m
 import ai.brain as b
-m.DATA_DIR = os.environ["ECHO_DATA"]
-m.MEMORY_FILE = os.path.join(m.DATA_DIR, "echo_memory.json")
 seen = {}
 def fake(prompt):
     seen["p"] = prompt
@@ -280,7 +281,7 @@ print(json.dumps({
 }))
 '''
 out = subprocess.run([sys.executable, "-c", PROBE], capture_output=True, text=True,
-                     env={**os.environ, "ECHO_ROOT": str(ROOT), "ECHO_DATA": memory.DATA_DIR})
+                     env={**os.environ, "ECHO_ROOT": str(ROOT)})
 probe = json.loads(out.stdout.strip().splitlines()[-1]) if out.returncode == 0 else {}
 check("new process reads the same history", probe.get("before") == 4, out.stderr[-300:])
 check("new process reads the same learning progress", probe.get("progress") == {"recursion": "studied"})
@@ -321,28 +322,21 @@ check("8001-character tool text -> 400", c.post("/api/ai/debug_code", json={"tex
 check("wrong HTTP method -> 405", c.get("/api/chat").status_code == 405)
 check("invalid input is never saved to memory", disk()["erin"]["history"][-2]["message"] == "back" or len(disk()["erin"]["history"]) == 2)
 
-print("\n== 9. Corrupted memory file ==")
-reset(); os.makedirs(memory.DATA_DIR, exist_ok=True)
-open(MEM, "w").write("{ this is not json")
-check("chat still works", client("frank").post("/api/chat", json={"message": "hello"}).status_code == 200)
-check("broken file kept as a .corrupt backup", os.path.exists(MEM + ".corrupt"))
-check("fresh valid memory written", "frank" in disk())
-
-print("\n== 10. Concurrency ==")
+print("\n== 9. Concurrency ==")
 reset()
 def study(i):
     client("grace").post("/api/ai/study_help", json={"text": f"t{i}", "topic": f"topic-{i}"})
 threads = [threading.Thread(target=study, args=(i,)) for i in range(30)]
 [t.start() for t in threads]; [t.join() for t in threads]
-check("30 parallel study saves: none lost, file valid", len(disk()["grace"]["learning_progress"]) == 30)
+check("30 parallel study saves: none lost", len(disk()["grace"]["learning_progress"]) == 30)
 reset()
 def chat(i):
     client("heidi").post("/api/chat", json={"message": f"parallel {i}"})
 threads = [threading.Thread(target=chat, args=(i,)) for i in range(10)]
 [t.start() for t in threads]; [t.join() for t in threads]
 h = disk()["heidi"]["history"]
-check("10 parallel chats: 20 messages, valid file", len(h) == 20 and sum(m["role"] == "user" for m in h) == 10)
-check("no temp files left behind", [f for f in os.listdir(memory.DATA_DIR) if f.endswith(".tmp")] == [])
+check("10 parallel chats: 20 messages saved", len(h) == 20 and sum(m["role"] == "user" for m in h) == 10)
 
+reset()
 print(f"\n{sum(results)}/{len(results)} checks passed")
 sys.exit(0 if all(results) else 1)

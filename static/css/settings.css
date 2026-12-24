@@ -308,3 +308,12 @@
 #settings-privacy .settings-message {
     margin: 10px 0 0;
 }
+
+/* Phones: stop settings cards running off the screen. */
+@media (max-width: 700px) {
+    .settings-grid > .widget-card {
+        grid-column: auto;
+        min-width: 0;
+    }
+}
+
