@@ -1647,11 +1647,7 @@ updateGoals();
 loadTasks();
 loadXP();
 loadAchievements();
-loadDeveloper();
-loadRoadmap();
 loadResources();
-loadProjects();
-loadGithub();
 loadWeather();
 loadNews("tech");
 loadQuote()
@@ -2318,7 +2314,7 @@ if (searchInput) {
 (function () {
     const links = document.querySelectorAll(".nav-link[data-target]");
     if (!links.length) return;
-    const ids = ["tasks", "developer", "echo"];
+    const ids = ["tasks", "echo"];
     let ticking = false;
     function update() {
         ticking = false;
