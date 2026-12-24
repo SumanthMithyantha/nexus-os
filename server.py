@@ -25,6 +25,7 @@ import tempfile
 import threading
 import time
 from werkzeug.middleware.proxy_fix import ProxyFix
+import logging
 
 
 
@@ -99,6 +100,11 @@ def _load_secret_key():
 
 
 IS_PRODUCTION = os.environ.get("RENDER") == "true"  # Render sets this
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 if IS_PRODUCTION and not os.environ.get("SECRET_KEY"):
     raise RuntimeError("SECRET_KEY must be set in production")
