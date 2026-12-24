@@ -667,3 +667,13 @@ body.light-mode .form-error { border-color: oklch(0.58 0.2 25 / 0.4); }
         min-width: 0;
     }
 }
+
+/* All screens: keep the calendar inside its card. */
+.calendar-days,
+#calendar-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-day {
+    min-width: 0;
+}
